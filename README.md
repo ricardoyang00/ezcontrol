@@ -8,10 +8,10 @@
 </p>
 
 <p align="center">
-    <img src="https://img.shields.io/badge/macOS-13%2B-000000?logo=apple&logoColor=white" alt="macOS 13+">
-    <a href="https://github.com/ricardoyang00/ezcontrol/releases/latest"><img src="https://img.shields.io/github/v/release/ricardoyang00/ezcontrol?color=7e89e6" alt="Latest release"></a>
-    <a href="https://github.com/ricardoyang00/homebrew-tap"><img src="https://img.shields.io/badge/Homebrew-cask-FBB040?logo=homebrew&logoColor=white" alt="Homebrew cask"></a>
-    <a href="LICENSE"><img src="https://img.shields.io/badge/license-MIT-2537d5" alt="MIT License"></a>
+    <a href="https://github.com/ricardoyang00/ezcontrol/releases"><img src="https://img.shields.io/github/v/release/ricardoyang00/ezcontrol?include_prereleases&style=flat-square&label=release&color=22c55e" alt="Latest release" /></a>
+    <img src="https://img.shields.io/badge/macOS-13%2B-0A84FF?style=flat-square&logo=apple&logoColor=white" alt="macOS 13 or later" />
+    <a href="https://github.com/ricardoyang00/homebrew-tap"><img src="https://img.shields.io/badge/Homebrew-cask-FBB040?style=flat-square&logo=homebrew&logoColor=white" alt="Homebrew cask" /></a>
+    <a href="LICENSE"><img src="https://img.shields.io/badge/license-MIT-A855F7?style=flat-square" alt="License: MIT" /></a>
 </p>
 
 <div align="center">
