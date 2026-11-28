@@ -33,6 +33,18 @@ public final class SettingsStore: @unchecked Sendable {
         set { defaults.set(newValue, forKey: "reverseScroll") }
     }
 
+    /// Theme of the popover and phone page.
+    public var appearance: ThemeChoice {
+        get { defaults.string(forKey: "appearance").flatMap(ThemeChoice.init) ?? .system }
+        set { defaults.set(newValue.rawValue, forKey: "appearance") }
+    }
+
+    /// Light or dark logo (popover header, phone page).
+    public var logoStyle: ThemeChoice {
+        get { defaults.string(forKey: "logoStyle").flatMap(ThemeChoice.init) ?? .system }
+        set { defaults.set(newValue.rawValue, forKey: "logoStyle") }
+    }
+
     /// The code for the next session: the saved one when `keepSameCode`, otherwise a fresh one.
     public func pairingCode() -> String {
         guard keepSameCode else { return PairingSession.randomCode() }

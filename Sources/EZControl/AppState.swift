@@ -21,6 +21,14 @@ final class AppState: ObservableObject {
     @Published private(set) var port: UInt16
     @Published private(set) var launchAtLogin = SMAppService.mainApp.status == .enabled
     @Published private(set) var settingsError: String?
+    @Published var appearance: ThemeChoice { didSet { settings.appearance = appearance; themeChanged() } }
+    @Published var logoStyle: ThemeChoice { didSet { settings.logoStyle = logoStyle; themeChanged() } }
+    @Published private(set) var systemIsDark = AppState.isSystemDark()
+    @Published private(set) var logo: NSImage?
+
+    /// Called when the popover's appearance should change.
+    var onAppearanceChanged: ((ThemeChoice) -> Void)?
+    private var appearanceObservation: NSKeyValueObservation?
 
     var onEnabledChanged: ((Bool) -> Void)?
 
@@ -37,6 +45,30 @@ final class AppState: ObservableObject {
         keepSameCode = settings.keepSameCode
         port = settings.port
         mouse.reverseScroll = settings.reverseScroll
+        appearance = settings.appearance
+        logoStyle = settings.logoStyle
+        // NSApp's appearance follows the system because we never override it (only the popover's).
+        appearanceObservation = NSApp.observe(\.effectiveAppearance) { [weak self] _, _ in
+            Task { @MainActor in
+                guard let self else { return }
+                self.systemIsDark = AppState.isSystemDark()
+                self.themeChanged()
+            }
+        }
+        themeChanged()
+    }
+
+    private static func isSystemDark() -> Bool {
+        NSApp.effectiveAppearance.bestMatch(from: [.darkAqua, .aqua]) == .darkAqua
+    }
+
+    /// Re-renders the logo, re-themes the popover and tells phones.
+    private func themeChanged() {
+        let resolved = logoStyle.resolved(systemIsDark: systemIsDark)
+        logo = IconRenderer.image(resolved, points: 64)
+        if let logo { NSApp.applicationIconImage = logo }
+        onAppearanceChanged?(appearance)
+        server?.setTheme(ui: appearance, logo: logoStyle)
     }
 
     func setEnabled(_ on: Bool) { on ? enable() : disable() }
@@ -58,6 +90,7 @@ final class AppState: ObservableObject {
             return
         }
         self.server = server
+        server.setTheme(ui: appearance, logo: logoStyle)
         code = pairing.code
         refreshAddress()
         enabled = true
