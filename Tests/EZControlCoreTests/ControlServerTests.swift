@@ -101,6 +101,7 @@ func receiveText(_ t: URLSessionWebSocketTask) async throws -> String {
     try await ws.send(.string(#"{"t":"auth","code":"123456"}"#))
     _ = try await receiveText(ws) // auth ok
     _ = try await receiveText(ws) // theme
+    _ = try await receiveText(ws) // trackpad prefs
     h.server.stop()
     await #expect(throws: (any Error).self) { _ = try await ws.receive() }
     try h.server.start()
@@ -175,6 +176,22 @@ final class RecordingCounts: @unchecked Sendable {
     try await ws.send(.string(#"{"t":"auth","code":"123456"}"#))
     _ = try await receiveText(ws)
     _ = try await receiveText(ws) // initial theme
+    _ = try await receiveText(ws) // initial trackpad prefs
     h.server.setTheme(ui: .light, logo: .dark)
     #expect(try await receiveText(ws) == themeMessage(ui: .light, logo: .dark))
+}
+
+@Test func pairedPhoneReceivesTrackpadPrefsAndChanges() async throws {
+    let h = try Harness(); defer { h.server.stop() }
+    var prefs = TrackpadPrefs()
+    prefs.threeFingerDrag = true
+    h.server.setTrackpadPrefs(prefs)
+    let ws = h.socket()
+    try await ws.send(.string(#"{"t":"auth","code":"123456"}"#))
+    _ = try await receiveText(ws) // auth
+    _ = try await receiveText(ws) // theme
+    #expect(try await receiveText(ws) == prefs.phoneMessage)
+    prefs.dragLock = true
+    h.server.setTrackpadPrefs(prefs)
+    #expect(try await receiveText(ws) == prefs.phoneMessage)
 }

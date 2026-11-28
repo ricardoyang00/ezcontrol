@@ -45,3 +45,13 @@ import Testing
     #expect(html.contains("m.t === 'theme'"))
     #expect(!html.contains("\\#("), "unexpanded Swift interpolation")
 }
+
+@Test func pageRecognizesMacTrackpadGestures() {
+    let html = WebPage.html
+    #expect(html.contains("m.t === 'prefs'"))
+    for message in ["t: 'zoom'", "t: 'rotate'", "t: 'smartzoom'", "t: 'lookup'", "t: 'swipe'", "t: 'touch'", "p: 'end'"] {
+        #expect(html.contains(message), "missing \(message)")
+    }
+    #expect(html.contains("prefs.drag3"))
+    #expect(html.contains("prefs.dragLock"))
+}

@@ -154,7 +154,7 @@ public enum WebPage {
   </section>
 
   <section id="trackpad">
-    <div id="pad"><div class="hint">Move with one finger<br>Tap to click · Two-finger tap to right-click<br>Two fingers to scroll · Double-tap &amp; hold to drag</div></div>
+    <div id="pad"><div class="hint">Move with one finger · Tap to click</div></div>
     <div class="buttons">
       <button class="btn" data-btn="left">Left</button>
       <button class="btn" data-btn="right">Right</button>
@@ -176,7 +176,8 @@ public enum WebPage {
 <script>
 (() => {
   const $ = (s) => document.querySelector(s);
-  const codeInput = $('#code'), err = $('#err'), dot = $('#dot'), banner = $('#banner');
+  let codeInput = $('#code');
+  const err = $('#err'), dot = $('#dot'), banner = $('#banner');
   let ws = null, authed = false, retry = 1000, pendingCode = null;
 
   // ---------- connection ----------
@@ -190,10 +191,12 @@ public enum WebPage {
     ws.onmessage = (ev) => {
       let m; try { m = JSON.parse(ev.data); } catch { return; }
       if (m.t === 'theme') { applyTheme(m.ui, m.logo); return; }
+      if (m.t === 'prefs') { setPrefs(m); return; }
       if (m.t !== 'auth') return;
       if (m.ok) {
         sessionStorage.setItem('ezcode', pendingCode);
         authed = true; dot.classList.add('on'); hideBanner();
+        freshCodeInput();
         showMode(localStorage.getItem('ezmode') || 'trackpad');
       } else {
         sessionStorage.removeItem('ezcode');
@@ -248,81 +251,258 @@ public enum WebPage {
   }
   for (const b of document.querySelectorAll('.tabs button')) b.onclick = () => showMode(b.dataset.mode);
 
-  codeInput.addEventListener('input', () => {
+  function onCodeInput() {
     codeInput.value = codeInput.value.replace(/\D/g, '').slice(0, 6);
     err.textContent = '';
     if (codeInput.value.length === 6) { auth(codeInput.value); codeInput.blur(); }
+  }
+  codeInput.addEventListener('input', onCodeInput);
+
+  // iOS offers its three-finger Undo/Redo gestures (and their 撤销/重做 banners) while the page
+  // has typing history. Once paired, swap the code box for a fresh one that has none, and keep
+  // focus off it while the pads are in use.
+  function freshCodeInput() {
+    const fresh = codeInput.cloneNode(false);
+    fresh.value = '';
+    fresh.addEventListener('input', onCodeInput);
+    codeInput.replaceWith(fresh);
+    codeInput = fresh;
+  }
+  function dropFocus() { if (document.activeElement && document.activeElement !== document.body) document.activeElement.blur(); }
+  document.addEventListener('beforeinput', (e) => {
+    if (e.inputType === 'historyUndo' || e.inputType === 'historyRedo') e.preventDefault();
   });
 
   // ---------- trackpad ----------
-  const pad = $('#pad'), sens = $('#sens');
+  // Works like a Mac trackpad, following the Mac's own Trackpad settings (sent as "prefs").
+  const pad = $('#pad'), sens = $('#sens'), padHint = pad.querySelector('.hint');
   sens.value = localStorage.getItem('ezsens') || sens.value;
   sens.oninput = () => localStorage.setItem('ezsens', sens.value);
 
-  let mdx = 0, mdy = 0, sdx = 0, sdy = 0, ldx = 0, ldy = 0, frame = 0;
+  let prefs = { pinch: true, rotate: true, smartZoom: true, corner: 0, lookUp: false, drag3: false, dragLock: false };
+  function setPrefs(p) { prefs = p; updateHint(); }
+  function updateHint() {
+    const two = ['scroll'].concat(prefs.pinch ? ['pinch to zoom'] : [], prefs.rotate ? ['rotate'] : []);
+    padHint.innerHTML = [
+      'Move with one finger · Tap to click',
+      'Two fingers to ' + two.join(', ') + ' · Two-finger tap to right-click',
+      prefs.drag3 ? 'Three fingers to drag · Four fingers to swipe' : 'Double-tap &amp; hold to drag · Swipe with three or four fingers',
+    ].join('<br>');
+  }
+  updateHint();
+
+  // Pointer / scroll / zoom / laser deltas are batched once per animation frame.
+  let mdx = 0, mdy = 0, sdx = 0, sdy = 0, wdx = 0, wdy = 0, ldx = 0, ldy = 0, zoomAcc = 0, rotAcc = 0, frame = 0;
+  let scrolling = false, zooming = false, rotating = false;
+  let scrollSamples = [];    // recent two-finger moves, for momentum
   function queue() { if (!frame) frame = requestAnimationFrame(flush); }
   function flush() {
-    frame = 0;
+    if (frame) { cancelAnimationFrame(frame); frame = 0; }
     const k = parseFloat(sens.value);
     if (mdx || mdy) { send({ t: 'move', dx: +(mdx * k).toFixed(2), dy: +(mdy * k).toFixed(2) }); mdx = mdy = 0; }
-    if (sdx || sdy) { send({ t: 'scroll', dx: Math.round(sdx * 1.5), dy: Math.round(sdy * 1.5) }); sdx = sdy = 0; }
+    if (sdx || sdy) {
+      send({ t: 'scroll', dx: +(sdx * SCROLL_K).toFixed(2), dy: +(sdy * SCROLL_K).toFixed(2), p: scrolling ? 'change' : 'begin' });
+      scrolling = true; sdx = sdy = 0;
+    }
+    if (wdx || wdy) { send({ t: 'scroll', dx: Math.round(wdx * SCROLL_K), dy: Math.round(wdy * SCROLL_K) }); wdx = wdy = 0; }
+    if (zoomAcc) { send({ t: 'zoom', m: +zoomAcc.toFixed(4), p: zooming ? 'change' : 'begin' }); zooming = true; zoomAcc = 0; }
+    if (rotAcc) { send({ t: 'rotate', r: +rotAcc.toFixed(3), p: rotating ? 'change' : 'begin' }); rotating = true; rotAcc = 0; }
     if (ldx || ldy) { send({ t: 'laser', dx: +(ldx * k).toFixed(2), dy: +(ldy * k).toFixed(2) }); ldx = ldy = 0; }
   }
 
-  const TAP_MS = 250, DOUBLE_MS = 300, SLOP = 8;
-  let g = null;             // current gesture
-  let lastTap = { time: 0, x: 0, y: 0, count: 0 };
+  // Ends two-finger scroll / zoom / rotate, handing the release speed to the Mac for momentum.
+  function endTwoFinger(lifted) {
+    flush();
+    if (scrolling) {
+      const now = performance.now(), recent = scrollSamples.filter((s) => now - s.t < 100);
+      let vx = 0, vy = 0;
+      if (lifted && recent.length >= 2 && now - recent[recent.length - 1].t < 50) {
+        const span = Math.max(now - recent[0].t, 16);
+        for (const s of recent) { vx += s.dx; vy += s.dy; }
+        vx = vx / span * 16.67 * SCROLL_K; vy = vy / span * 16.67 * SCROLL_K;
+      }
+      send({ t: 'scroll', dx: +vx.toFixed(2), dy: +vy.toFixed(2), p: 'end' });
+    }
+    if (zooming) send({ t: 'zoom', m: 0, p: 'end' });
+    if (rotating) send({ t: 'rotate', r: 0, p: 'end' });
+    scrolling = zooming = rotating = false; scrollSamples = [];
+  }
 
-  function centroid(touches) {
+  const TAP_MS = 250, MULTI_TAP_MS = 300, DOUBLE_MS = 300, SLOP = 8, SWIPE_PX = 60, DRAG_GRACE_MS = 450, SCROLL_K = 1.5;
+  let g = null;             // current gesture, from first finger down to last finger up
+  let lastTap = { time: 0, x: 0, y: 0, count: 0 };
+  let lastTwoTap = 0, pendingRight = 0;
+  // Left button held by a drag ("tap": double-tap-and-hold, "three": three-finger drag). Between
+  // gestures it is either in its short grace period (timer) or locked (drag lock).
+  let held = null;
+
+  function startDrag(kind) {
+    if (held) { clearTimeout(held.timer); held.kind = kind; return; }
+    held = { kind, timer: 0 };
+    send({ t: 'btn', b: 'left', down: true });
+  }
+  function releaseDrag() {
+    if (!held) return;
+    clearTimeout(held.timer); held = null;
+    flush(); send({ t: 'btn', b: 'left', down: false });
+  }
+  // Fingers lifted mid-drag: like macOS, keep holding briefly so the drag can continue,
+  // or until the next tap with drag lock on.
+  function liftDrag() {
+    if (!held) return;
+    if (held.kind === 'tap' && prefs.dragLock) return;
+    held.timer = setTimeout(releaseDrag, DRAG_GRACE_MS);
+  }
+
+  function snapshot(touches) {
+    const list = Array.from(touches).sort((a, b) => a.identifier - b.identifier);
     let x = 0, y = 0;
-    for (const t of touches) { x += t.clientX; y += t.clientY; }
-    return { x: x / touches.length, y: y / touches.length };
+    for (const t of list) { x += t.clientX; y += t.clientY; }
+    x /= list.length; y /= list.length;
+    let d = 0;
+    for (const t of list) d += Math.hypot(t.clientX - x, t.clientY - y);
+    d /= list.length;
+    const a = list.length >= 2 ? Math.atan2(list[1].clientY - list[0].clientY, list[1].clientX - list[0].clientX) : 0;
+    return { x, y, d, a, n: list.length };
+  }
+  function angleDelta(a, b) { let r = a - b; while (r > Math.PI) r -= 2 * Math.PI; while (r < -Math.PI) r += 2 * Math.PI; return r; }
+
+  // The finger count changed: start measuring the new hand shape from here.
+  function rebase(s) {
+    if (g.mode === 'scroll' || g.mode === 'transform') endTwoFinger(false);
+    g.mode = null; g.base = s; g.last = s;
   }
 
   pad.addEventListener('touchstart', (e) => {
     e.preventDefault();
-    const c = centroid(e.touches);
+    dropFocus();
+    const s = snapshot(e.touches);
     if (!g) {
       const now = performance.now();
-      const nearLast = Math.hypot(c.x - lastTap.x, c.y - lastTap.y) < 40;
-      g = { start: now, startX: c.x, startY: c.y, last: c, max: 0, moved: false,
-            afterTap: now - lastTap.time < DOUBLE_MS && nearLast, dragging: false };
+      const nearLast = Math.hypot(s.x - lastTap.x, s.y - lastTap.y) < 40;
+      if (held) clearTimeout(held.timer);  // touching again keeps a drag alive
+      g = { start: now, startX: s.x, startY: s.y, max: 0, moved: false, mode: null, swiped: false,
+            afterTap: now - lastTap.time < DOUBLE_MS && nearLast, resumed: !!held, base: s, last: s };
       pad.classList.add('active');
+      send({ t: 'touch' });  // stops momentum scrolling on the Mac
     }
-    g.max = Math.max(g.max, e.touches.length);
-    g.last = c;
+    g.max = Math.max(g.max, s.n);
+    rebase(s);
   }, { passive: false });
 
   pad.addEventListener('touchmove', (e) => {
     e.preventDefault();
     if (!g) return;
-    const c = centroid(e.touches);
-    const dx = c.x - g.last.x, dy = c.y - g.last.y;
-    g.last = c;
-    if (Math.hypot(c.x - g.startX, c.y - g.startY) > SLOP) g.moved = true;
-    if (e.touches.length >= 2) { sdx += dx; sdy += dy; queue(); return; }
-    if (g.max > 1) return; // lifting from a two-finger gesture
-    if (g.afterTap && g.moved && !g.dragging) { g.dragging = true; send({ t: 'btn', b: 'left', down: true }); }
-    mdx += dx; mdy += dy; queue();
+    const s = snapshot(e.touches);
+    if (s.n !== g.last.n) { rebase(s); return; }
+    const dx = s.x - g.last.x, dy = s.y - g.last.y;
+    if (Math.hypot(s.x - g.startX, s.y - g.startY) > SLOP) g.moved = true;
+
+    if (s.n === 1) {
+      g.last = s;
+      if (g.max > 1 && !g.resumed) return; // lifting from a multi-finger gesture
+      if (held && held.kind !== 'tap' && g.moved) releaseDrag();
+      if (g.afterTap && g.moved && !held) startDrag('tap');
+      mdx += dx; mdy += dy; queue();
+    } else if (s.n === 2) {
+      twoFingers(s, dx, dy);
+    } else {
+      manyFingers(s, dx, dy);
+    }
   }, { passive: false });
+
+  function twoFingers(s, dx, dy) {
+    const b = g.base;
+    if (!g.mode) {
+      const trans = Math.hypot(s.x - b.x, s.y - b.y);
+      const scalePx = Math.abs(s.d - b.d) * 2, rotPx = Math.abs(angleDelta(s.a, b.a)) * b.d;
+      if (Math.max(trans, scalePx, rotPx) < 10) return;  // wait for a clear intent; g.last stays at the start
+      g.mode = (prefs.pinch && scalePx > trans) || (prefs.rotate && rotPx > trans) ? 'transform' : 'scroll';
+      if (held) releaseDrag();
+      g.moved = true;
+      dx = s.x - g.last.x; dy = s.y - g.last.y;
+    }
+    if (g.mode === 'scroll') {
+      sdx += dx; sdy += dy;
+      scrollSamples.push({ t: performance.now(), dx, dy });
+      if (scrollSamples.length > 20) scrollSamples.shift();
+    } else {
+      if (prefs.pinch && g.last.d > 0) zoomAcc = (1 + zoomAcc) * (s.d / g.last.d) - 1;
+      if (prefs.rotate) rotAcc -= angleDelta(s.a, g.last.a) * 180 / Math.PI;  // macOS: counterclockwise is positive
+    }
+    g.last = s; queue();
+  }
+
+  function manyFingers(s, dx, dy) {
+    const fingers = Math.min(s.n, 4);
+    g.last = s;
+    if (fingers === 3 && prefs.drag3) {
+      if (!g.moved) return;
+      startDrag('three');
+      mdx += dx; mdy += dy; queue();
+      return;
+    }
+    if (g.swiped) return;
+    const b = g.base, tx = s.x - b.x, ty = s.y - b.y, ratio = b.d > 0 ? s.d / b.d : 1;
+    let d = null;
+    if (fingers >= 4 && ratio < 0.65) d = 'in';
+    else if (fingers >= 4 && ratio > 1.5) d = 'out';
+    else if (Math.max(Math.abs(tx), Math.abs(ty)) > SWIPE_PX) d = Math.abs(tx) > Math.abs(ty) ? (tx < 0 ? 'left' : 'right') : (ty < 0 ? 'up' : 'down');
+    if (!d) return;
+    g.swiped = true; g.moved = true;
+    if (held) releaseDrag();
+    if (navigator.vibrate) navigator.vibrate(10);
+    send({ t: 'swipe', f: fingers, d });
+  }
+
+  function inCorner(x, y) {
+    if (!prefs.corner) return false;
+    const r = pad.getBoundingClientRect();
+    const bottom = y > r.top + r.height * 0.75, left = x < r.left + r.width * 0.25, right = x > r.left + r.width * 0.75;
+    return bottom && (prefs.corner === 1 ? left : right);
+  }
 
   function endTouch(e) {
     e.preventDefault();
-    if (!g || e.touches.length > 0) { if (g && e.touches.length) g.last = centroid(e.touches); return; }
+    if (!g) return;
+    if (e.touches.length > 0) { rebase(snapshot(e.touches)); return; }
+    endTwoFinger(true);
     flush();
-    const now = performance.now(), quick = now - g.start < TAP_MS;
-    if (g.dragging) {
-      send({ t: 'btn', b: 'left', down: false });
+    const now = performance.now(), dur = now - g.start;
+    const tap = !g.moved && dur < (g.max > 1 ? MULTI_TAP_MS : TAP_MS);
+    if (held) {
+      // A tap ends a held drag (drag lock or grace period); lifting after moving keeps it briefly.
+      if (tap || !g.moved) releaseDrag(); else liftDrag();
       lastTap.time = 0;
-    } else if (quick && !g.moved && g.max >= 2) {
-      send({ t: 'click', b: 'right' });
+    } else if (tap && g.max === 1) {
+      if (inCorner(g.startX, g.startY)) {
+        send({ t: 'click', b: 'right' });
+        lastTap.time = 0;
+      } else {
+        const count = g.afterTap ? Math.min(lastTap.count + 1, 3) : 1;
+        send({ t: 'click', b: 'left', n: count });
+        lastTap = { time: now, x: g.startX, y: g.startY, count };
+      }
+    } else if (tap && g.max === 2) {
+      twoFingerTap(now);
       lastTap.time = 0;
-    } else if (quick && !g.moved) {
-      const count = g.afterTap ? Math.min(lastTap.count + 1, 3) : 1;
-      send({ t: 'click', b: 'left', n: count });
-      lastTap = { time: now, x: g.startX, y: g.startY, count };
+    } else if (tap && g.max === 3) {
+      if (prefs.lookUp) send({ t: 'lookup' });
+      lastTap.time = 0;
     }
     g = null; pad.classList.remove('active');
+  }
+
+  // Two-finger tap = right-click. With smart zoom on, wait briefly to see if a second tap follows.
+  function twoFingerTap(now) {
+    if (!prefs.smartZoom) { send({ t: 'click', b: 'right' }); return; }
+    if (pendingRight && now - lastTwoTap < DOUBLE_MS) {
+      clearTimeout(pendingRight); pendingRight = 0;
+      send({ t: 'smartzoom' });
+      return;
+    }
+    lastTwoTap = now;
+    pendingRight = setTimeout(() => { pendingRight = 0; send({ t: 'click', b: 'right' }); }, DOUBLE_MS);
   }
   pad.addEventListener('touchend', endTouch, { passive: false });
   pad.addEventListener('touchcancel', endTouch, { passive: false });
@@ -337,7 +517,7 @@ public enum WebPage {
     if (dx || dy) { mouse.moved = true; mdx += dx; mdy += dy; queue(); }
   });
   window.addEventListener('mouseup', () => { if (mouse && !mouse.moved) send({ t: 'click', b: 'left' }); mouse = null; });
-  pad.addEventListener('wheel', (e) => { e.preventDefault(); sdx -= e.deltaX; sdy -= e.deltaY; queue(); }, { passive: false });
+  pad.addEventListener('wheel', (e) => { e.preventDefault(); wdx -= e.deltaX; wdy -= e.deltaY; queue(); }, { passive: false });
   pad.addEventListener('contextmenu', (e) => { e.preventDefault(); send({ t: 'click', b: 'right' }); });
 
   // Hold-able Left / Right buttons.
@@ -380,7 +560,7 @@ public enum WebPage {
     const r = laser.getBoundingClientRect();
     laserDot.style.left = (x - r.left) + 'px'; laserDot.style.top = (y - r.top) + 'px';
   }
-  laser.addEventListener('touchstart', (e) => { e.preventDefault(); const t = e.touches[0]; if (!lp) laserStart(t.clientX, t.clientY); }, { passive: false });
+  laser.addEventListener('touchstart', (e) => { e.preventDefault(); dropFocus(); const t = e.touches[0]; if (!lp) laserStart(t.clientX, t.clientY); }, { passive: false });
   laser.addEventListener('touchmove', (e) => { e.preventDefault(); const t = e.touches[0]; laserMove(t.clientX, t.clientY); }, { passive: false });
   laser.addEventListener('touchend', (e) => { e.preventDefault(); if (e.touches.length === 0) laserEnd(); }, { passive: false });
   laser.addEventListener('touchcancel', laserEnd);
@@ -391,7 +571,8 @@ public enum WebPage {
   // Never leave anything held on the Mac when the phone locks, switches apps or reloads.
   function releaseAll() {
     for (const up of buttonReleasers) up();
-    if (g && g.dragging) send({ t: 'btn', b: 'left', down: false });
+    if (g) endTwoFinger(false);
+    releaseDrag();
     g = null; pad.classList.remove('active');
     laserEnd();
   }
