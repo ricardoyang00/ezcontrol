@@ -17,12 +17,16 @@ final class AppState: ObservableObject {
     private let mouse = MouseController()
     private var server: ControlServer?
     private var trustTimer: Timer?
+    private var promptedForAccessibility = false
 
     func toggle() { enabled ? disable() : enable() }
 
     func enable() {
         error = nil
-        accessibilityTrusted = MouseController.ensureAccessibility(prompt: true)
+        // Show the system prompt at most once per launch; after that the popover's warning
+        // and "Open Settings" button are enough.
+        accessibilityTrusted = MouseController.ensureAccessibility(prompt: !promptedForAccessibility)
+        promptedForAccessibility = true
         let pairing = PairingSession()
         let server = ControlServer(port: port, pairing: pairing, sink: mouse)
         server.onClientsChanged = { [weak self] n in Task { @MainActor in self?.clients = n } }
