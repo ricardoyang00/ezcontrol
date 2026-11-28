@@ -11,6 +11,7 @@ struct PairingView: View {
             if state.enabled { onContent } else { offContent }
             if let error = state.error {
                 Text(error).font(.callout).foregroundStyle(.red).multilineTextAlignment(.center)
+                .fixedSize(horizontal: false, vertical: true)
             }
             Divider()
             HStack {
@@ -45,6 +46,7 @@ struct PairingView: View {
                     .font(.callout.weight(.semibold)).foregroundStyle(.orange)
                 Text("Allow EZControl in Privacy & Security › Accessibility so it can move the pointer.")
                     .font(.caption).foregroundStyle(.secondary)
+                    .fixedSize(horizontal: false, vertical: true)
                 Button("Open Settings") { state.openAccessibilitySettings() }.controlSize(.small)
             }
             .padding(10)
@@ -74,6 +76,7 @@ struct PairingView: View {
             }
             Text("Scan or open this on a phone on the same Wi‑Fi, then enter the code.")
                 .font(.caption).foregroundStyle(.secondary).multilineTextAlignment(.center)
+                .fixedSize(horizontal: false, vertical: true)
         } else {
             Text("No Wi‑Fi or Ethernet connection found.").font(.callout).foregroundStyle(.orange)
         }
@@ -89,5 +92,6 @@ struct PairingView: View {
     private var offContent: some View {
         Text("Turn on to control this Mac from your phone's browser.")
             .font(.callout).foregroundStyle(.secondary).multilineTextAlignment(.center)
+                .fixedSize(horizontal: false, vertical: true)
     }
 }
