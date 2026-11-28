@@ -119,3 +119,42 @@ final class RecordingCounts: @unchecked Sendable {
     var values: [Int] { lock.withLock { _values } }
     func append(_ v: Int) { lock.withLock { _values.append(v) } }
 }
+
+/// Regression: a phone that disconnects while holding a button must not leave it pressed on the Mac.
+@Test func disconnectReleasesHeldButtonsAndLaser() async throws {
+    let h = try Harness(); defer { h.server.stop() }
+    let ws = h.socket()
+    try await ws.send(.string(#"{"t":"auth","code":"123456"}"#))
+    _ = try await receiveText(ws)
+    try await ws.send(.string(#"{"t":"btn","b":"left","down":true}"#))
+    #expect(await eventually { h.sink.messages.contains(.button(button: .left, down: true)) })
+    ws.cancel(with: .goingAway, reason: nil)
+    #expect(await eventually {
+        let m = h.sink.messages
+        return m.contains(.button(button: .left, down: false))
+            && m.contains(.button(button: .right, down: false))
+            && m.contains(.laser(on: false))
+    })
+}
+
+@Test func stopReleasesHeldButtons() async throws {
+    let h = try Harness()
+    let ws = h.socket()
+    try await ws.send(.string(#"{"t":"auth","code":"123456"}"#))
+    _ = try await receiveText(ws)
+    try await ws.send(.string(#"{"t":"btn","b":"left","down":true}"#))
+    #expect(await eventually { h.sink.messages.contains(.button(button: .left, down: true)) })
+    h.server.stop()
+    #expect(h.sink.messages.last(where: { if case .button = $0 { true } else { false } })
+            != .button(button: .left, down: true))
+}
+
+@Test func unauthenticatedDisconnectSendsNothing() async throws {
+    let h = try Harness(); defer { h.server.stop() }
+    let ws = h.socket()
+    try await ws.send(.string(#"{"t":"auth","code":"000000"}"#))
+    _ = try await receiveText(ws)
+    ws.cancel(with: .goingAway, reason: nil)
+    try await Task.sleep(for: .milliseconds(300))
+    #expect(h.sink.messages.isEmpty)
+}

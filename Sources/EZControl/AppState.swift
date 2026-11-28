@@ -50,13 +50,7 @@ final class AppState: ObservableObject {
         promptedForAccessibility = true
         let pairing = PairingSession(code: settings.pairingCode())
         let server = ControlServer(port: port, pairing: pairing, sink: input)
-        server.onClientsChanged = { [weak self] n in
-            Task { @MainActor in
-                guard let self else { return }
-                if n < self.clients { self.input.handle(.laser(on: false)) } // a phone dropped mid-laser
-                self.clients = n
-            }
-        }
+        server.onClientsChanged = { [weak self] n in Task { @MainActor in self?.clients = n } }
         do {
             try server.start()
         } catch {

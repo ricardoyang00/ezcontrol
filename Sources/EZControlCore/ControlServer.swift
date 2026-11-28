@@ -94,7 +94,13 @@ public final class ControlServer: @unchecked Sendable {
 
     fileprivate func remove(_ client: Client) {
         guard clients.removeValue(forKey: ObjectIdentifier(client)) != nil else { return }
-        if client.authenticated { notifyCount() }
+        guard client.authenticated else { return }
+        // A phone can vanish mid-press (screen lock, Wi‑Fi drop, reload). Never leave a button
+        // held on the Mac: a stuck synthetic mouse-down makes the real trackpad need two clicks.
+        sink.handle(.button(button: .left, down: false))
+        sink.handle(.button(button: .right, down: false))
+        sink.handle(.laser(on: false))
+        notifyCount()
     }
 
     fileprivate func notifyCount() {
