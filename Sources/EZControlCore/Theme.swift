@@ -13,7 +13,8 @@ public enum ThemeChoice: String, CaseIterable, Sendable {
 
 public enum ResolvedTheme: String, Sendable { case light, dark }
 
-/// Tells phones which UI theme and logo style to use. "system" lets the phone follow its own appearance.
-public func themeMessage(ui: ThemeChoice, logo: ThemeChoice) -> String {
-    #"{"t":"theme","ui":"\#(ui.rawValue)","logo":"\#(logo.rawValue)"}"#
+/// Tells phones which UI theme, logo style and laser color to use. "system" lets the phone follow
+/// its own appearance.
+public func themeMessage(ui: ThemeChoice, logo: ThemeChoice, laser: LaserColor = .default) -> String {
+    #"{"t":"theme","ui":"\#(ui.rawValue)","logo":"\#(logo.rawValue)","laser":"\#(laser.hex)"}"#
 }

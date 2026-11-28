@@ -45,6 +45,12 @@ public final class SettingsStore: @unchecked Sendable {
         set { defaults.set(newValue.rawValue, forKey: "logoStyle") }
     }
 
+    /// Color of the laser dot on the Mac and the phone.
+    public var laserColor: LaserColor {
+        get { defaults.string(forKey: "laserColor").flatMap(LaserColor.init(hex:)) ?? .default }
+        set { defaults.set(newValue.hex, forKey: "laserColor") }
+    }
+
     /// The code for the next session: the saved one when `keepSameCode`, otherwise a fresh one.
     public func pairingCode() -> String {
         guard keepSameCode else { return PairingSession.randomCode() }

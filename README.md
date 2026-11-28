@@ -60,7 +60,7 @@ The phone can't be pressed down like a real trackpad, so tapping always clicks a
 
 ### Slide Remote
 - Big **Next** and **Previous** buttons, plus **Exit**. They work in Keynote, PowerPoint, Google Slides and Preview.
-- **Laser pointer**: hold and drag to move the cursor with a red laser dot on it, drawn above full-screen presentations
+- **Laser pointer**: hold and drag to move the cursor with a laser dot on it, drawn above full-screen presentations. Pick its color in Settings: red (default), green, blue, purple, orange, pink, or any hex code.
 
 ### Menu Bar & Pairing
 - One switch turns control on or off, and the menu-bar icon turns blue while it's on

@@ -1,13 +1,19 @@
 import AppKit
 import EZControlCore
 
-/// A glowing red laser dot drawn above everything (including full-screen presentations),
+/// A glowing laser dot (red by default) drawn above everything (including full-screen presentations),
 /// click-through. It rides on the real cursor, which the phone's laser pad moves.
 @MainActor
 final class LaserOverlay {
     private static let size: CGFloat = 48
     private var laser = LaserPointer()
     private lazy var window: NSWindow = makeWindow()
+    private let dot = LaserDotView()
+
+    var color: LaserColor {
+        get { dot.color }
+        set { dot.color = newValue }
+    }
 
     func show(at cursor: CGPoint) {
         laser.show(at: cursor, within: MouseController.displayBounds())
@@ -51,24 +57,26 @@ final class LaserOverlay {
         w.ignoresMouseEvents = true
         w.level = NSWindow.Level(rawValue: Int(CGShieldingWindowLevel())) // above full-screen slideshows
         w.collectionBehavior = [.canJoinAllSpaces, .fullScreenAuxiliary, .stationary, .ignoresCycle]
-        w.contentView = LaserDotView()
+        w.contentView = dot
         return w
     }
 }
 
-/// Classic red laser dot: white-hot core, red center, soft red glow.
+/// Laser dot: white-hot core, colored center, soft glow in the same color.
 private final class LaserDotView: NSView {
+    var color = LaserColor.default { didSet { needsDisplay = true } }
+
     override func draw(_ dirtyRect: NSRect) {
         guard let ctx = NSGraphicsContext.current?.cgContext else { return }
         let c = CGPoint(x: bounds.midX, y: bounds.midY)
         let glow = CGGradient(colorsSpace: CGColorSpace(name: CGColorSpace.sRGB), colors: [
-            CGColor(srgbRed: 1, green: 0.15, blue: 0.1, alpha: 0.6),
-            CGColor(srgbRed: 1, green: 0.1, blue: 0.1, alpha: 0),
+            color.cgColor(alpha: 0.6),
+            color.cgColor(alpha: 0),
         ] as CFArray, locations: [0, 1])!
         ctx.drawRadialGradient(glow, startCenter: c, startRadius: 4, endCenter: c, endRadius: bounds.width / 2, options: [])
-        ctx.setFillColor(CGColor(srgbRed: 1, green: 0.23, blue: 0.19, alpha: 1)) // #ff3b30
+        ctx.setFillColor(color.cgColor())
         ctx.fillEllipse(in: CGRect(x: c.x - 8, y: c.y - 8, width: 16, height: 16))
-        ctx.setFillColor(CGColor(srgbRed: 1, green: 0.88, blue: 0.85, alpha: 0.95))
+        ctx.setFillColor(color.lightened(0.8).cgColor(alpha: 0.95))
         ctx.fillEllipse(in: CGRect(x: c.x - 3.5, y: c.y - 3.5, width: 7, height: 7))
     }
 }

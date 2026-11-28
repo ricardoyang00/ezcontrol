@@ -23,6 +23,14 @@ final class AppState: ObservableObject {
     @Published private(set) var settingsError: String?
     @Published var appearance: ThemeChoice { didSet { settings.appearance = appearance; themeChanged() } }
     @Published var logoStyle: ThemeChoice { didSet { settings.logoStyle = logoStyle; themeChanged() } }
+    @Published var laserColor: LaserColor {
+        didSet {
+            guard laserColor != oldValue else { return }
+            settings.laserColor = laserColor
+            laserOverlay.color = laserColor
+            themeChanged()
+        }
+    }
     @Published private(set) var systemIsDark = AppState.isSystemDark()
     @Published private(set) var logo: NSImage?
 
@@ -35,7 +43,8 @@ final class AppState: ObservableObject {
 
     private let settings = SettingsStore()
     private let mouse = MouseController()
-    private lazy var input = InputRouter(mouse: mouse, laser: LaserOverlay())
+    private let laserOverlay = LaserOverlay()
+    private lazy var input = InputRouter(mouse: mouse, laser: laserOverlay)
     private var server: ControlServer?
     private var trustTimer: Timer?
     private var prefsTimer: Timer?
@@ -51,6 +60,8 @@ final class AppState: ObservableObject {
         mouse.prefs = TrackpadPrefs.current()
         appearance = settings.appearance
         logoStyle = settings.logoStyle
+        laserColor = settings.laserColor
+        laserOverlay.color = settings.laserColor
         // NSApp's appearance follows the system because we never override it (only the popover's).
         appearanceObservation = NSApp.observe(\.effectiveAppearance) { [weak self] _, _ in
             Task { @MainActor in
@@ -72,7 +83,7 @@ final class AppState: ObservableObject {
         logo = IconRenderer.image(resolved, points: 64)
         if let logo { NSApp.applicationIconImage = logo }
         onAppearanceChanged?(appearance)
-        server?.setTheme(ui: appearance, logo: logoStyle)
+        server?.setTheme(ui: appearance, logo: logoStyle, laser: laserColor)
     }
 
     func setEnabled(_ on: Bool) { on ? enable() : disable() }
@@ -94,7 +105,7 @@ final class AppState: ObservableObject {
             return
         }
         self.server = server
-        server.setTheme(ui: appearance, logo: logoStyle)
+        server.setTheme(ui: appearance, logo: logoStyle, laser: laserColor)
         server.setTrackpadPrefs(trackpadPrefs)
         code = pairing.code
         refreshAddress()

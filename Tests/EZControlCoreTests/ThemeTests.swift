@@ -30,5 +30,7 @@ import Testing
 }
 
 @Test func themeMessageForPhone() {
-    #expect(themeMessage(ui: .system, logo: .dark) == #"{"t":"theme","ui":"system","logo":"dark"}"#)
+    #expect(themeMessage(ui: .system, logo: .dark) == ##"{"t":"theme","ui":"system","logo":"dark","laser":"#ff3b30"}"##)
+    #expect(themeMessage(ui: .light, logo: .light, laser: LaserColor(hex: "#30D158")!)
+        == ##"{"t":"theme","ui":"light","logo":"light","laser":"#30d158"}"##)
 }
