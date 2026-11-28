@@ -38,6 +38,8 @@ final class AppState: ObservableObject {
     private lazy var input = InputRouter(mouse: mouse, laser: LaserOverlay())
     private var server: ControlServer?
     private var trustTimer: Timer?
+    private var prefsTimer: Timer?
+    @Published private(set) var trackpadPrefs = TrackpadPrefs.current()
     private var promptedForAccessibility = false
 
     init() {
@@ -46,6 +48,7 @@ final class AppState: ObservableObject {
         keepSameCode = settings.keepSameCode
         port = settings.port
         mouse.reverseScroll = settings.reverseScroll
+        mouse.prefs = TrackpadPrefs.current()
         appearance = settings.appearance
         logoStyle = settings.logoStyle
         // NSApp's appearance follows the system because we never override it (only the popover's).
@@ -92,10 +95,12 @@ final class AppState: ObservableObject {
         }
         self.server = server
         server.setTheme(ui: appearance, logo: logoStyle)
+        server.setTrackpadPrefs(trackpadPrefs)
         code = pairing.code
         refreshAddress()
         enabled = true
         startTrustPolling()
+        startPrefsPolling()
         onEnabledChanged?(true)
     }
 
@@ -108,6 +113,7 @@ final class AppState: ObservableObject {
         clients = 0
         code = ""
         trustTimer?.invalidate()
+        prefsTimer?.invalidate()
         onEnabledChanged?(false)
     }
 
@@ -149,6 +155,27 @@ final class AppState: ObservableObject {
 
     func openAccessibilitySettings() {
         NSWorkspace.shared.open(URL(string: "x-apple.systempreferences:com.apple.preference.security?Privacy_Accessibility")!)
+    }
+
+    func openTrackpadSettings() {
+        NSWorkspace.shared.open(URL(string: "x-apple.systempreferences:com.apple.Trackpad-Settings.extension")!)
+    }
+
+    /// Gestures follow System Settings → Trackpad; pick up changes while control is on.
+    private func startPrefsPolling() {
+        refreshTrackpadPrefs()
+        prefsTimer?.invalidate()
+        prefsTimer = Timer.scheduledTimer(withTimeInterval: 2, repeats: true) { [weak self] _ in
+            MainActor.assumeIsolated { self?.refreshTrackpadPrefs() }
+        }
+    }
+
+    private func refreshTrackpadPrefs() {
+        let prefs = TrackpadPrefs.current()
+        guard prefs != trackpadPrefs else { return }
+        trackpadPrefs = prefs
+        mouse.prefs = prefs
+        server?.setTrackpadPrefs(prefs)
     }
 
     /// Accessibility can be granted while we run; poll so the warning disappears on its own.

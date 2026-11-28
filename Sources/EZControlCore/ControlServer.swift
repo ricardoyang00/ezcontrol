@@ -27,6 +27,7 @@ public final class ControlServer: @unchecked Sendable {
     private var listener: NWListener?
     private var clients: [ObjectIdentifier: Client] = [:]
     private var theme = themeMessage(ui: .system, logo: .system)
+    private var prefs = TrackpadPrefs().phoneMessage
 
     public init(port: UInt16 = 8765, pairing: PairingSession, sink: InputSink) {
         self.port = port
@@ -72,6 +73,16 @@ public final class ControlServer: @unchecked Sendable {
         let message = themeMessage(ui: ui, logo: logo)
         queue.async {
             self.theme = message
+            for c in self.clients.values where c.authenticated { c.send(text: message) }
+        }
+    }
+
+    /// Sets the Mac's trackpad settings and pushes them to every paired phone.
+    public func setTrackpadPrefs(_ newPrefs: TrackpadPrefs) {
+        let message = newPrefs.phoneMessage
+        queue.async {
+            guard message != self.prefs else { return }
+            self.prefs = message
             for c in self.clients.values where c.authenticated { c.send(text: message) }
         }
     }
@@ -126,6 +137,7 @@ public final class ControlServer: @unchecked Sendable {
             if result == .ok {
                 if !client.authenticated { client.authenticated = true; notifyCount() }
                 client.send(text: theme)
+                client.send(text: prefs)
             } else {
                 client.wrongAttempts += 1
                 if client.wrongAttempts >= Self.maxWrongPerConnection { client.close() }

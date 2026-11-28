@@ -43,6 +43,10 @@ struct SettingsView: View {
             }
 
             group("Trackpad") {
+                Text("Gestures work like your Mac’s trackpad and follow its settings, including three-finger drag.")
+                    .font(.caption).foregroundStyle(.secondary)
+                    .fixedSize(horizontal: false, vertical: true)
+                Button("Open Trackpad Settings…") { state.openTrackpadSettings() }.controlSize(.small).glassButton()
                 Toggle("Reverse scroll direction", isOn: $state.reverseScroll)
             }
 

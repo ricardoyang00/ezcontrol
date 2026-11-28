@@ -17,7 +17,7 @@
 ## What is EZControl?
 
 A macOS menu-bar app that turns your phone into a trackpad and slide remote for your Mac, with no app to install. Flip the switch, scan the QR code, enter the 6-digit code, and your phone's browser becomes:
-- a full trackpad with tap, double-tap and right-click, two-finger scrolling, drag, and adjustable speed;
+- a full Mac-style trackpad: tap to click, two-finger scrolling with momentum, pinch to zoom, rotate, three- and four-finger swipes, and three-finger drag, all following your Mac's own Trackpad settings;
 - a presentation remote with big Next and Previous buttons and a red laser pointer that moves the cursor across your slides.
 
 It works over your local Wi‑Fi with iPhone, Android or any tablet. Its liquid-glass look follows macOS light and dark mode.
@@ -45,11 +45,18 @@ EZControl keeps itself up to date: it checks for new versions daily and installs
 ## Features
 
 ### Trackpad
+Works like a Mac trackpad and follows **System Settings → Trackpad** (and Accessibility's three-finger drag), so it does what your own trackpad does. Change a setting on the Mac and the phone picks it up within a couple of seconds.
 - One finger moves the pointer, with acceleration and a speed slider
-- Tap to click, double-tap to double-click, two-finger tap to right-click
-- Two-finger scrolling, with an option to reverse the direction
-- Double-tap and hold, then drag, to drag things
+- Tap to click, double-tap to double-click, two-finger tap (or a corner tap, if set) to right-click
+- Two-finger scrolling with momentum, natural scrolling and an option to reverse it
+- Pinch to zoom, two-finger rotate, two-finger double-tap for smart zoom
+- Three-finger tap to Look Up, if set
+- Swipe between pages, swipe between full-screen apps and Spaces, Mission Control and App Exposé, using the same three- or four-finger swipes you set on the Mac
+- Pinch with thumb and three fingers for Launchpad/Apps; spread them for Show Desktop
+- Three-finger drag if it's on; otherwise double-tap and hold to drag, with drag lock if set
 - Hold-able Left and Right buttons
+
+The phone can't be pressed down like a real trackpad, so tapping always clicks and two-finger tap always right-clicks.
 
 ### Slide Remote
 - Big **Next** and **Previous** buttons, plus **Exit**. They work in Keynote, PowerPoint, Google Slides and Preview.
