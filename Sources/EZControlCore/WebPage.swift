@@ -28,7 +28,7 @@ public enum WebPage {
      data-theme="dark" or the phone's own dark mode when the Mac's setting is "system". */
   :root {
     --white: #ffffff; --peri: #7e89e6; --royal: #2537d5; --black: #000000;
-    --bad: #d6223a; --laser: #ff3b30;
+    --bad: #d6223a; --laser: #ff3b30; --laser-rgb: 255, 59, 48;
     --bg: var(--white); --bg-grad: linear-gradient(165deg, var(--white) 0%, #f4f5ff 55%, #eceeff 100%);
     --b1: .45; --b2: .22; --b3: .30;
     --text: var(--black); --dim: rgba(0, 0, 0, .48); --accent: var(--royal); --hint: rgba(37, 55, 213, .5);
@@ -115,10 +115,10 @@ public enum WebPage {
     display: grid; place-items: center; transition: box-shadow .2s; }
   #laser .hint { color: var(--dim); font-size: 14px; text-align: center; line-height: 1.6; pointer-events: none; }
   #laser .hint b { color: var(--accent); font-weight: 650; }
-  #laser.on { box-shadow: var(--lift), 0 0 0 1px rgba(255,59,48,.5), 0 0 18px rgba(255,59,48,.35); }
+  #laser.on { box-shadow: var(--lift), 0 0 0 1px rgba(var(--laser-rgb), .5), 0 0 18px rgba(var(--laser-rgb), .35); }
   #laser .dot { position: absolute; width: 22px; height: 22px; margin: -11px 0 0 -11px; border-radius: 50%;
-    background: radial-gradient(circle, var(--white) 0 22%, var(--laser) 45%, #ff6b5e 100%);
-    box-shadow: 0 0 22px 8px rgba(255,59,48,.6); opacity: 0; transition: opacity .15s; pointer-events: none; }
+    background: radial-gradient(circle, var(--white) 0 22%, var(--laser) 45%, rgba(var(--laser-rgb), .75) 100%);
+    box-shadow: 0 0 22px 8px rgba(var(--laser-rgb), .6); opacity: 0; transition: opacity .15s; pointer-events: none; }
   #laser.on .dot { opacity: 1; }
   .nav { display: flex; gap: 12px; height: 34%; min-height: 130px; }
   #prev { flex: 1; font-size: 22px; color: var(--accent); }
@@ -190,7 +190,7 @@ public enum WebPage {
     };
     ws.onmessage = (ev) => {
       let m; try { m = JSON.parse(ev.data); } catch { return; }
-      if (m.t === 'theme') { applyTheme(m.ui, m.logo); return; }
+      if (m.t === 'theme') { applyTheme(m.ui, m.logo, m.laser); return; }
       if (m.t === 'prefs') { setPrefs(m); return; }
       if (m.t !== 'auth') return;
       if (m.ok) {
@@ -216,12 +216,18 @@ public enum WebPage {
   }
   // Theme from the Mac: "system" follows this phone's own appearance.
   const darkMQ = matchMedia('(prefers-color-scheme: dark)');
-  function applyTheme(ui, logo) {
+  function applyTheme(ui, logo, laser) {
     const root = document.documentElement;
     for (const [attr, v] of [['theme', ui], ['logo', logo]]) {
       if (v === 'light' || v === 'dark') root.dataset[attr] = v; else delete root.dataset[attr];
     }
-    localStorage.setItem('eztheme', JSON.stringify({ ui, logo }));
+    // Laser color chosen on the Mac ("#rrggbb").
+    if (/^#[0-9a-f]{6}$/i.test(laser || '')) {
+      const n = parseInt(laser.slice(1), 16);
+      root.style.setProperty('--laser', laser);
+      root.style.setProperty('--laser-rgb', `${n >> 16}, ${(n >> 8) & 255}, ${n & 255}`);
+    }
+    localStorage.setItem('eztheme', JSON.stringify({ ui, logo, laser }));
     updateThemeColor();
   }
   function updateThemeColor() {
@@ -230,7 +236,7 @@ public enum WebPage {
     document.querySelector('meta[name="theme-color"]').content = dark ? '#000000' : '#ffffff';
   }
   darkMQ.addEventListener('change', updateThemeColor);
-  try { const t = JSON.parse(localStorage.getItem('eztheme')); if (t) applyTheme(t.ui, t.logo); } catch {}
+  try { const t = JSON.parse(localStorage.getItem('eztheme')); if (t) applyTheme(t.ui, t.logo, t.laser); } catch {}
   updateThemeColor();
 
   function auth(code) { pendingCode = code; if (ws && ws.readyState === 1) ws.send(JSON.stringify({ t: 'auth', code })); }

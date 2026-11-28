@@ -31,9 +31,16 @@ import Testing
     #expect(WebPage.html.contains("addEventListener('pagehide', releaseAll)"))
 }
 
-@Test func laserDotIsClassicRed() {
-    #expect(WebPage.html.contains("--laser: #ff3b30"))
+@Test func laserDotIsClassicRedByDefault() {
+    #expect(WebPage.html.contains("--laser: #ff3b30; --laser-rgb: 255, 59, 48;"))
     #expect(WebPage.html.contains("background: radial-gradient(circle, var(--white) 0 22%, var(--laser) 45%"))
+}
+
+@Test func laserColorComesFromTheMac() {
+    let html = WebPage.html
+    #expect(html.contains("applyTheme(m.ui, m.logo, m.laser)"))
+    #expect(html.contains("root.style.setProperty('--laser', laser)"))
+    #expect(!html.contains("rgba(255,59,48"), "laser glow should follow the chosen color")
 }
 
 @Test func pageSupportsSystemLightAndDarkThemes() {

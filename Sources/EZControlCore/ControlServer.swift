@@ -68,9 +68,9 @@ public final class ControlServer: @unchecked Sendable {
         queue.sync { self.listener = listener }
     }
 
-    /// Sets the theme phones should use and pushes it to every paired phone.
-    public func setTheme(ui: ThemeChoice, logo: ThemeChoice) {
-        let message = themeMessage(ui: ui, logo: logo)
+    /// Sets the theme (and laser color) phones should use and pushes it to every paired phone.
+    public func setTheme(ui: ThemeChoice, logo: ThemeChoice, laser: LaserColor = .default) {
+        let message = themeMessage(ui: ui, logo: logo, laser: laser)
         queue.async {
             self.theme = message
             for c in self.clients.values where c.authenticated { c.send(text: message) }

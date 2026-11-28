@@ -26,6 +26,12 @@ struct SettingsView: View {
                     .fixedSize(horizontal: false, vertical: true)
             }
 
+            group("Laser Pointer") {
+                LaserColorPicker(color: $state.laserColor)
+                Text("Used for the dot on your Mac and on the phone.")
+                    .font(.caption).foregroundStyle(.secondary)
+            }
+
             group("General") {
                 Toggle("Open at login", isOn: Binding(get: { state.launchAtLogin }, set: { state.setLaunchAtLogin($0) }))
                 Toggle("Turn on when EZControl opens", isOn: $state.enableAtLaunch)
@@ -97,6 +103,59 @@ struct SettingsView: View {
                 .frame(maxWidth: .infinity, alignment: .leading)
                 .glassCard(cornerRadius: 12)
         }
+    }
+}
+
+/// Preset swatches plus a hex code field for any other color.
+private struct LaserColorPicker: View {
+    @Binding var color: LaserColor
+    @State private var hexText = ""
+    @State private var invalid = false
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 10) {
+            HStack(spacing: 8) {
+                ForEach(LaserColor.presets, id: \.color.hex) { preset in
+                    Button { color = preset.color } label: { swatch(preset.color, selected: preset.color == color) }
+                        .buttonStyle(.plain)
+                        .help(preset.name)
+                        .accessibilityLabel(preset.name)
+                }
+            }
+            HStack(spacing: 8) {
+                Text("Custom")
+                Spacer()
+                Circle().fill(Color(cgColor: (LaserColor(hex: hexText) ?? color).cgColor()))
+                    .frame(width: 14, height: 14)
+                TextField("#ff3b30", text: $hexText)
+                    .font(.body.monospaced())
+                    .frame(width: 82)
+                    .multilineTextAlignment(.trailing)
+                    .onSubmit(apply)
+                    .onChange(of: hexText) { _ in invalid = false }
+            }
+            Text(invalid ? "Enter a 6-digit hex code, like #ff3b30." : "Type a hex code and press Return.")
+                .font(.caption).foregroundStyle(invalid ? Color.red : Color.secondary)
+        }
+        .padding(.vertical, 2)
+        .onAppear { hexText = color.hex }
+        .onChange(of: color) { new in hexText = new.hex }
+    }
+
+    private func apply() {
+        let text = hexText.trimmingCharacters(in: .whitespaces)
+        guard let new = LaserColor(hex: text) else { invalid = true; return }
+        color = new
+        hexText = new.hex
+    }
+
+    private func swatch(_ c: LaserColor, selected: Bool) -> some View {
+        Circle()
+            .fill(Color(cgColor: c.cgColor()))
+            .frame(width: 20, height: 20)
+            .overlay(Circle().strokeBorder(.white.opacity(0.9), lineWidth: 2).padding(-1).opacity(selected ? 1 : 0))
+            .overlay(Circle().strokeBorder(Color(cgColor: c.cgColor()), lineWidth: 1.5).padding(-4).opacity(selected ? 1 : 0))
+            .contentShape(Circle())
     }
 }
 
