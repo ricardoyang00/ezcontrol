@@ -4,19 +4,26 @@ import SwiftUI
 
 struct PairingView: View {
     @ObservedObject var state: AppState
+    @State private var showingSettings = false
 
     var body: some View {
         VStack(spacing: 14) {
-            header
-            if state.enabled { onContent } else { offContent }
-            if let error = state.error {
-                Text(error).font(.callout).foregroundStyle(.red).multilineTextAlignment(.center)
-                .fixedSize(horizontal: false, vertical: true)
+            if showingSettings {
+                SettingsView(state: state) { showingSettings = false }
+            } else {
+                header
+                if state.enabled { onContent } else { offContent }
+                if let error = state.error {
+                    Text(error).font(.callout).foregroundStyle(.red).multilineTextAlignment(.center)
+                        .fixedSize(horizontal: false, vertical: true)
+                }
             }
             Divider()
             HStack {
-                Button(state.enabled ? "Turn Off" : "Turn On") { state.toggle() }
-                    .keyboardShortcut(.defaultAction)
+                Button { showingSettings.toggle() } label: {
+                    Label("Settings", systemImage: "gearshape")
+                }
+                .disabled(showingSettings)
                 Spacer()
                 Button("Quit") { NSApp.terminate(nil) }
             }
@@ -34,8 +41,9 @@ struct PairingView: View {
                     .font(.caption).foregroundStyle(state.enabled ? .green : .secondary)
             }
             Spacer()
-            Toggle("", isOn: Binding(get: { state.enabled }, set: { $0 ? state.enable() : state.disable() }))
-                .toggleStyle(.switch).labelsHidden()
+            Toggle("", isOn: Binding(get: { state.enabled }, set: { state.setEnabled($0) }))
+                .toggleStyle(.switch).labelsHidden().tint(.green)
+                .help(state.enabled ? "Turn control off" : "Turn control on")
         }
     }
 
@@ -90,7 +98,7 @@ struct PairingView: View {
     }
 
     private var offContent: some View {
-        Text("Turn on to control this Mac from your phone's browser.")
+        Text("Flip the switch to control this Mac from your phone's browser.")
             .font(.callout).foregroundStyle(.secondary).multilineTextAlignment(.center)
                 .fixedSize(horizontal: false, vertical: true)
     }

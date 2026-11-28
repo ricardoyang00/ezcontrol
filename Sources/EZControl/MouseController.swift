@@ -9,6 +9,12 @@ final class MouseController: InputSink, @unchecked Sendable {
     private let lock = NSLock()
     private var leftDown = false
     private var rightDown = false
+    private var _reverseScroll = false
+
+    var reverseScroll: Bool {
+        get { lock.withLock { _reverseScroll } }
+        set { lock.withLock { _reverseScroll = newValue } }
+    }
 
     static func ensureAccessibility(prompt: Bool) -> Bool {
         let key = "AXTrustedCheckOptionPrompt" // kAXTrustedCheckOptionPrompt (a non-Sendable global)
@@ -78,6 +84,8 @@ final class MouseController: InputSink, @unchecked Sendable {
     }
 
     private func scroll(dx: Double, dy: Double) {
+        let sign: Double = _reverseScroll ? -1 : 1
+        let (dx, dy) = (dx * sign, dy * sign)
         CGEvent(scrollWheelEvent2Source: source, units: .pixel, wheelCount: 2,
                 wheel1: Int32(dy.rounded()), wheel2: Int32(dx.rounded()), wheel3: 0)?
             .post(tap: .cghidEventTap)
