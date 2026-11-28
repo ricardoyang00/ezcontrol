@@ -14,6 +14,10 @@
     <a href="LICENSE"><img src="https://img.shields.io/badge/license-MIT-2537d5" alt="MIT License"></a>
 </p>
 
+<div align="center">
+    <img src=".github/assets/ezcontrol-overview.gif" width="800" alt="EZControl overview: an iPhone pairs with the Mac, zooms Google Earth, and drives a slideshow with the laser pointer">
+</div>
+
 ## What is EZControl?
 
 A macOS menu-bar app that turns your phone into a trackpad and slide remote for your Mac, with no app to install. Flip the switch, scan the QR code, enter the 6-digit code, and your phone's browser becomes:
@@ -21,6 +25,20 @@ A macOS menu-bar app that turns your phone into a trackpad and slide remote for 
 - a presentation remote with big Next and Previous buttons and a red laser pointer that moves the cursor across your slides.
 
 It works over your local Wi‑Fi with iPhone, Android or any tablet. Its liquid-glass look follows macOS light and dark mode.
+
+## Showcase
+
+<table>
+<tr>
+<td width="870" align="center"><img src=".github/assets/ezcontrol-connect.gif" width="600" alt="Connecting: typing the 6-digit code on the phone while the Mac shows the pairing code and QR"><br><sub><b>Connect</b> — scan the QR code, type the 6-digit code, and the phone becomes a trackpad</sub></td>
+</tr>
+<tr>
+<td width="870" align="center"><img src=".github/assets/ezcontrol-trackpad.gif" width="800" alt="Trackpad: spinning and pinch-zooming Google Earth from the phone"><br><sub><b>Trackpad</b> — move, click, scroll with momentum, pinch to zoom and swipe, following your Mac's own Trackpad settings</sub></td>
+</tr>
+<tr>
+<td width="870" align="center"><img src=".github/assets/ezcontrol-slides.gif" width="800" alt="Slides: pressing Next and pointing with the laser from the phone"><br><sub><b>Slide Remote</b> — big Next and Previous buttons, plus a laser pointer drawn above full-screen slides</sub></td>
+</tr>
+</table>
 
 ## Quick Install
 
