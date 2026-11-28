@@ -1,7 +1,8 @@
 import AppKit
 import EZControlCore
+import ServiceManagement
 
-/// Everything the popover shows, plus enable/disable.
+/// Everything the popover shows: control on/off, pairing info and settings.
 @MainActor
 final class AppState: ObservableObject {
     @Published private(set) var enabled = false
@@ -11,29 +12,46 @@ final class AppState: ObservableObject {
     @Published private(set) var error: String?
     @Published private(set) var accessibilityTrusted = MouseController.ensureAccessibility(prompt: false)
 
-    let port: UInt16 = 8765
+    // Settings (mirrored from SettingsStore so SwiftUI updates).
+    @Published var enableAtLaunch: Bool { didSet { settings.enableAtLaunch = enableAtLaunch } }
+    @Published var reverseScroll: Bool { didSet { settings.reverseScroll = reverseScroll; mouse.reverseScroll = reverseScroll } }
+    @Published var keepSameCode: Bool { didSet { settings.keepSameCode = keepSameCode } }
+    @Published private(set) var port: UInt16
+    @Published private(set) var launchAtLogin = SMAppService.mainApp.status == .enabled
+    @Published private(set) var settingsError: String?
+
     var onEnabledChanged: ((Bool) -> Void)?
 
+    private let settings = SettingsStore()
     private let mouse = MouseController()
     private var server: ControlServer?
     private var trustTimer: Timer?
     private var promptedForAccessibility = false
 
-    func toggle() { enabled ? disable() : enable() }
+    init() {
+        enableAtLaunch = settings.enableAtLaunch
+        reverseScroll = settings.reverseScroll
+        keepSameCode = settings.keepSameCode
+        port = settings.port
+        mouse.reverseScroll = settings.reverseScroll
+    }
+
+    func setEnabled(_ on: Bool) { on ? enable() : disable() }
 
     func enable() {
+        guard !enabled else { return }
         error = nil
         // Show the system prompt at most once per launch; after that the popover's warning
         // and "Open Settings" button are enough.
         accessibilityTrusted = MouseController.ensureAccessibility(prompt: !promptedForAccessibility)
         promptedForAccessibility = true
-        let pairing = PairingSession()
+        let pairing = PairingSession(code: settings.pairingCode())
         let server = ControlServer(port: port, pairing: pairing, sink: mouse)
         server.onClientsChanged = { [weak self] n in Task { @MainActor in self?.clients = n } }
         do {
             try server.start()
         } catch {
-            self.error = "\(error.localizedDescription). Is another copy of EZControl running?"
+            self.error = "\(error.localizedDescription). Try another port in Settings."
             return
         }
         self.server = server
@@ -45,6 +63,7 @@ final class AppState: ObservableObject {
     }
 
     func disable() {
+        guard enabled else { return }
         server?.stop()
         server = nil
         enabled = false
@@ -53,6 +72,38 @@ final class AppState: ObservableObject {
         trustTimer?.invalidate()
         onEnabledChanged?(false)
     }
+
+    // MARK: - Settings
+
+    func setPort(_ newPort: Int) {
+        settings.port = UInt16(clamping: newPort)
+        port = settings.port
+        settingsError = (1024...65535).contains(newPort) ? nil : "Port must be 1024–65535. Using \(port)."
+        restartIfEnabled()
+    }
+
+    func newPairingCode() {
+        settings.resetSavedCode()
+        restartIfEnabled()
+    }
+
+    func setLaunchAtLogin(_ on: Bool) {
+        do {
+            if on { try SMAppService.mainApp.register() } else { try SMAppService.mainApp.unregister() }
+            settingsError = nil
+        } catch {
+            settingsError = "Couldn't change login item: \(error.localizedDescription)"
+        }
+        launchAtLogin = SMAppService.mainApp.status == .enabled
+    }
+
+    private func restartIfEnabled() {
+        guard enabled else { return }
+        disable()
+        enable()
+    }
+
+    // MARK: - Helpers
 
     func refreshAddress() {
         url = preferredLANAddress(localIPv4Addresses()).map { controllerURL(host: $0, port: port) }

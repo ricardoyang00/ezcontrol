@@ -2,11 +2,12 @@ import AppKit
 import SwiftUI
 
 @MainActor
-final class AppDelegate: NSObject, NSApplicationDelegate {
+final class AppDelegate: NSObject, NSApplicationDelegate, NSPopoverDelegate {
     private let state = AppState()
     private var statusItem: NSStatusItem!
     private let popover = NSPopover()
     private lazy var hosting = NSHostingController(rootView: PairingView(state: state))
+    private var popoverClosedAt = Date.distantPast
 
     func applicationDidFinishLaunching(_ notification: Notification) {
         statusItem = NSStatusBar.system.statusItem(withLength: NSStatusItem.squareLength)
@@ -15,39 +16,43 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             button.target = self
             button.action = #selector(statusItemClicked)
             button.sendAction(on: [.leftMouseUp, .rightMouseUp])
-            button.toolTip = "EZControl — click to turn on"
+            button.toolTip = "EZControl"
         }
-        popover.behavior = .transient
-        hosting.sizingOptions = .preferredContentSize // popover follows content (e.g. warning appearing)
+        popover.behavior = .transient // clicking outside closes it; control stays as it is
+        popover.delegate = self
+        hosting.sizingOptions = .preferredContentSize // popover follows content (settings page, warnings)
         popover.contentViewController = hosting
         state.onEnabledChanged = { [weak self] on in self?.enabledChanged(on) }
+        if state.enableAtLaunch { state.enable() }
     }
 
+    /// Quitting always switches control off so the port is closed and phones disconnect.
     func applicationWillTerminate(_ notification: Notification) { state.disable() }
+
+    func popoverDidClose(_ notification: Notification) { popoverClosedAt = Date() }
 
     @objc private func statusItemClicked() {
         let event = NSApp.currentEvent
         if event?.type == .rightMouseUp || event?.modifierFlags.contains(.control) == true {
             showMenu()
-        } else {
-            state.toggle()
-            if state.error != nil { showPopover() } // e.g. port busy: explain why it didn't turn on
+        } else if popover.isShown {
+            popover.performClose(nil)
+        } else if Date().timeIntervalSince(popoverClosedAt) > 0.3 {
+            // The transient popover already closed on mouse-down of this same click; don't reopen it.
+            showPopover()
         }
     }
 
     private func enabledChanged(_ on: Bool) {
         statusItem.button?.image = StatusIcon.image(active: on)
-        statusItem.button?.toolTip = on ? "EZControl is on — click to turn off" : "EZControl — click to turn on"
-        // Next run-loop tick: lets SwiftUI apply the new state before we measure it.
-        if on { DispatchQueue.main.async { self.showPopover() } } else { popover.performClose(nil) }
+        statusItem.button?.toolTip = on ? "EZControl is on" : "EZControl is off"
     }
 
     @objc private func showPopover() {
         guard let button = statusItem.button else { return }
         state.refreshAddress()
         NSApp.activate(ignoringOtherApps: true)
-        // Size to the *current* content before showing; otherwise the popover opens at the
-        // previous (smaller) size and grows upward off the screen once SwiftUI catches up.
+        // Size to the current content before showing so it never opens cropped.
         hosting.view.layoutSubtreeIfNeeded()
         popover.contentSize = hosting.view.fittingSize
         popover.show(relativeTo: button.bounds, of: button, preferredEdge: .minY)
@@ -58,15 +63,15 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         let toggle = NSMenuItem(title: state.enabled ? "Turn Off" : "Turn On", action: #selector(toggleFromMenu), keyEquivalent: "")
         toggle.target = self
         menu.addItem(toggle)
-        let info = NSMenuItem(title: "Show Pairing Info", action: #selector(showPopover), keyEquivalent: "")
+        let info = NSMenuItem(title: "Show EZControl", action: #selector(showPopover), keyEquivalent: "")
         info.target = self
         menu.addItem(info)
         menu.addItem(.separator())
         menu.addItem(NSMenuItem(title: "Quit EZControl", action: #selector(NSApplication.terminate(_:)), keyEquivalent: "q"))
         statusItem.menu = menu
         statusItem.button?.performClick(nil)
-        statusItem.menu = nil // keep left-click as the toggle
+        statusItem.menu = nil // keep left-click for the popover
     }
 
-    @objc private func toggleFromMenu() { state.toggle() }
+    @objc private func toggleFromMenu() { state.setEnabled(!state.enabled) }
 }
