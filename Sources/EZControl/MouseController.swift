@@ -62,11 +62,11 @@ final class MouseController: InputSink, @unchecked Sendable {
         e.post(tap: .cghidEventTap)
     }
 
+    /// One physical click; `count` is the click state (2 = second click of a double-click),
+    /// exactly like a real mouse reports it. The phone tracks tap timing.
     private func click(_ b: MouseButton, count: Int) {
-        for i in 1...max(count, 1) {
-            mouseEvent(b, down: true, clickState: Int64(i))
-            mouseEvent(b, down: false, clickState: Int64(i))
-        }
+        mouseEvent(b, down: true, clickState: Int64(count))
+        mouseEvent(b, down: false, clickState: Int64(count))
     }
 
     private func press(_ b: MouseButton, down: Bool) {
