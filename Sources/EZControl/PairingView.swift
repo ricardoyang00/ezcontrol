@@ -18,31 +18,37 @@ struct PairingView: View {
                         .fixedSize(horizontal: false, vertical: true)
                 }
             }
-            Divider()
             HStack {
                 Button { showingSettings.toggle() } label: {
                     Label("Settings", systemImage: "gearshape")
                 }
+                .glassButton()
                 .disabled(showingSettings)
                 Spacer()
-                Button("Quit") { NSApp.terminate(nil) }
+                Button("Quit") { NSApp.terminate(nil) }.glassButton()
             }
         }
         .padding(18)
-        .frame(width: 300)
+        .frame(width: 304)
+        .foregroundStyle(.black)
+        .background(NeonBackdrop())
+        .tint(Theme.royal)
     }
 
     private var header: some View {
         HStack(spacing: 10) {
-            Image(nsImage: NSApp.applicationIconImage).resizable().frame(width: 30, height: 30)
+            Image(nsImage: NSApp.applicationIconImage).resizable().frame(width: 34, height: 34)
+                .shadow(color: Theme.periwinkle.opacity(0.6), radius: 8)
             VStack(alignment: .leading, spacing: 1) {
-                Text("EZControl").font(.headline)
+                Text("EZControl").font(.system(.headline, design: .rounded).weight(.bold))
                 Text(state.enabled ? "Control is on" : "Control is off")
-                    .font(.caption).foregroundStyle(state.enabled ? .green : .secondary)
+                    .font(.caption.weight(.medium))
+                    .foregroundStyle(state.enabled ? Theme.royal : .black.opacity(0.45))
             }
             Spacer()
             Toggle("", isOn: Binding(get: { state.enabled }, set: { state.setEnabled($0) }))
-                .toggleStyle(.switch).labelsHidden().tint(.green)
+                .toggleStyle(.switch).labelsHidden().tint(Theme.royal)
+                .shadow(color: state.enabled ? Theme.periwinkle.opacity(0.8) : .clear, radius: 8)
                 .help(state.enabled ? "Turn control off" : "Turn control on")
         }
     }
@@ -53,53 +59,71 @@ struct PairingView: View {
                 Label("Accessibility access needed", systemImage: "exclamationmark.triangle.fill")
                     .font(.callout.weight(.semibold)).foregroundStyle(.orange)
                 Text("Allow EZControl in Privacy & Security › Accessibility so it can move the pointer.")
-                    .font(.caption).foregroundStyle(.secondary)
+                    .font(.caption).foregroundStyle(.black.opacity(0.6))
                     .fixedSize(horizontal: false, vertical: true)
-                Button("Open Settings") { state.openAccessibilitySettings() }.controlSize(.small)
+                Button("Open Settings") { state.openAccessibilitySettings() }.controlSize(.small).glassButton()
             }
-            .padding(10)
+            .padding(12)
             .frame(maxWidth: .infinity, alignment: .leading)
-            .background(.orange.opacity(0.12), in: RoundedRectangle(cornerRadius: 10))
+            .glassCard()
         }
 
-        VStack(spacing: 2) {
-            Text(formatCode(state.code))
-                .font(.system(size: 40, weight: .semibold, design: .monospaced))
-                .textSelection(.enabled)
-            Text("Pairing code").font(.caption).foregroundStyle(.secondary)
-        }
+        VStack(spacing: 12) {
+            VStack(spacing: 2) {
+                Text(formatCode(state.code))
+                    .font(.system(size: 42, weight: .bold, design: .rounded).monospacedDigit())
+                    .foregroundStyle(Theme.gradient)
+                    .shadow(color: Theme.periwinkle.opacity(0.55), radius: 10)
+                    .textSelection(.enabled)
+                Text("PAIRING CODE").font(.caption2.weight(.semibold)).tracking(1.2).foregroundStyle(.black.opacity(0.45))
+            }
 
-        if let url = state.url {
-            if let qr = QRCode.image(for: url, size: 150) {
-                Image(nsImage: qr).interpolation(.none).resizable().frame(width: 150, height: 150)
-                    .padding(8).background(.white, in: RoundedRectangle(cornerRadius: 10))
+            if let url = state.url {
+                if let qr = QRCode.image(for: url, size: 150, color: Palette.royal) {
+                    Image(nsImage: qr).interpolation(.none).resizable().frame(width: 150, height: 150)
+                        .padding(10)
+                        .background(.white, in: RoundedRectangle(cornerRadius: 16, style: .continuous))
+                        .shadow(color: Theme.royal.opacity(0.18), radius: 14, y: 6)
+                }
+                HStack(spacing: 6) {
+                    Text(url).font(.system(.callout, design: .monospaced)).textSelection(.enabled)
+                    Button {
+                        NSPasteboard.general.clearContents()
+                        NSPasteboard.general.setString(url, forType: .string)
+                    } label: { Image(systemName: "doc.on.doc").foregroundStyle(Theme.royal) }
+                    .buttonStyle(.borderless).help("Copy URL")
+                }
+                Text("Scan or open this on a phone on the same Wi‑Fi, then enter the code.")
+                    .font(.caption).foregroundStyle(.black.opacity(0.5)).multilineTextAlignment(.center)
+                    .fixedSize(horizontal: false, vertical: true)
+            } else {
+                Text("No Wi‑Fi or Ethernet connection found.").font(.callout).foregroundStyle(.orange)
             }
-            HStack(spacing: 6) {
-                Text(url).font(.system(.callout, design: .monospaced)).textSelection(.enabled)
-                Button {
-                    NSPasteboard.general.clearContents()
-                    NSPasteboard.general.setString(url, forType: .string)
-                } label: { Image(systemName: "doc.on.doc") }
-                .buttonStyle(.borderless).help("Copy URL")
-            }
-            Text("Scan or open this on a phone on the same Wi‑Fi, then enter the code.")
-                .font(.caption).foregroundStyle(.secondary).multilineTextAlignment(.center)
-                .fixedSize(horizontal: false, vertical: true)
-        } else {
-            Text("No Wi‑Fi or Ethernet connection found.").font(.callout).foregroundStyle(.orange)
         }
+        .padding(16)
+        .frame(maxWidth: .infinity)
+        .glassCard(cornerRadius: 20)
 
         HStack(spacing: 6) {
-            Circle().fill(state.clients > 0 ? Color.green : Color.secondary.opacity(0.5)).frame(width: 8, height: 8)
+            Circle().fill(state.clients > 0 ? Theme.royal : Color.black.opacity(0.2)).frame(width: 8, height: 8)
+                .shadow(color: state.clients > 0 ? Theme.periwinkle : .clear, radius: 5)
             Text(state.clients == 0 ? "No devices connected"
                  : state.clients == 1 ? "1 device connected" : "\(state.clients) devices connected")
-                .font(.caption).foregroundStyle(.secondary)
+                .font(.caption).foregroundStyle(.black.opacity(0.55))
         }
     }
 
     private var offContent: some View {
-        Text("Flip the switch to control this Mac from your phone's browser.")
-            .font(.callout).foregroundStyle(.secondary).multilineTextAlignment(.center)
+        VStack(spacing: 8) {
+            Image(systemName: "iphone.radiowaves.left.and.right")
+                .font(.system(size: 30)).foregroundStyle(Theme.gradient)
+                .shadow(color: Theme.periwinkle.opacity(0.6), radius: 8)
+            Text("Flip the switch to control this Mac from your phone's browser.")
+                .font(.callout).foregroundStyle(.black.opacity(0.6)).multilineTextAlignment(.center)
                 .fixedSize(horizontal: false, vertical: true)
+        }
+        .padding(16)
+        .frame(maxWidth: .infinity)
+        .glassCard(cornerRadius: 20)
     }
 }

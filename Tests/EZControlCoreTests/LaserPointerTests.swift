@@ -4,33 +4,41 @@ import Testing
 
 let laserDisplays = [CGRect(x: 0, y: 0, width: 1440, height: 900)]
 
-@Test func laserStartsHiddenAtCenterOfMainDisplay() {
-    let l = LaserPointer(displays: laserDisplays)
+@Test func laserStartsHidden() {
+    let l = LaserPointer()
     #expect(!l.visible)
-    #expect(l.position == CGPoint(x: 720, y: 450))
 }
 
-@Test func laserShowsAndHides() {
-    var l = LaserPointer(displays: laserDisplays)
-    l.setVisible(true)
+@Test func laserAppearsAtTheCursor() {
+    var l = LaserPointer()
+    l.show(at: CGPoint(x: 300, y: 200), within: laserDisplays)
     #expect(l.visible)
-    l.setVisible(false)
-    #expect(!l.visible)
+    #expect(l.position == CGPoint(x: 300, y: 200))
 }
 
-@Test func laserMovesAndClampsToDisplays() {
-    var l = LaserPointer(displays: laserDisplays)
-    l.move(dx: 10, dy: -20, within: laserDisplays)
+/// The laser drives the real cursor, so the dot simply follows the cursor's new position.
+@Test func laserFollowsTheCursor() {
+    var l = LaserPointer()
+    l.show(at: CGPoint(x: 720, y: 450), within: laserDisplays)
+    l.follow(CGPoint(x: 730, y: 430), within: laserDisplays)
     #expect(l.position == CGPoint(x: 730, y: 430))
-    l.move(dx: 5000, dy: 5000, within: laserDisplays)
+    l.follow(CGPoint(x: 5000, y: 5000), within: laserDisplays)
     #expect(l.position == CGPoint(x: 1439, y: 899))
 }
 
-@Test func laserRemembersPositionBetweenUses() {
-    var l = LaserPointer(displays: laserDisplays)
-    l.setVisible(true)
-    l.move(dx: 100, dy: 0, within: laserDisplays)
-    l.setVisible(false)
-    l.setVisible(true)
-    #expect(l.position == CGPoint(x: 820, y: 450))
+/// Each press starts again from wherever the Mac's pointer is now.
+@Test func laserRestartsAtCursorEachTime() {
+    var l = LaserPointer()
+    l.show(at: CGPoint(x: 100, y: 100), within: laserDisplays)
+    l.follow(CGPoint(x: 500, y: 100), within: laserDisplays)
+    l.hide()
+    #expect(!l.visible)
+    l.show(at: CGPoint(x: 50, y: 60), within: laserDisplays)
+    #expect(l.position == CGPoint(x: 50, y: 60))
+}
+
+@Test func laserCursorOffScreenIsClamped() {
+    var l = LaserPointer()
+    l.show(at: CGPoint(x: -10, y: 5000), within: laserDisplays)
+    #expect(l.position == CGPoint(x: 0, y: 899))
 }

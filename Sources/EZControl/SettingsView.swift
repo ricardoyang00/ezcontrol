@@ -28,7 +28,7 @@ struct SettingsView: View {
                     .font(.caption).foregroundStyle(.secondary)
                     .fixedSize(horizontal: false, vertical: true)
                 if state.keepSameCode {
-                    Button("Generate New Code") { state.newPairingCode() }.controlSize(.small)
+                    Button("Generate New Code") { state.newPairingCode() }.controlSize(.small).glassButton()
                 }
             }
 
@@ -54,16 +54,17 @@ struct SettingsView: View {
         }
         .toggleStyle(.switch)
         .controlSize(.small)
+        .tint(Theme.royal)
         .onAppear { portText = String(state.port) }
     }
 
     private func group<Content: View>(_ title: String, @ViewBuilder _ content: () -> Content) -> some View {
         VStack(alignment: .leading, spacing: 8) {
-            Text(title.uppercased()).font(.caption2.weight(.semibold)).foregroundStyle(.secondary)
+            Text(title.uppercased()).font(.caption2.weight(.semibold)).tracking(1.1).foregroundStyle(Theme.royal.opacity(0.8))
             VStack(alignment: .leading, spacing: 8, content: content)
                 .padding(10)
                 .frame(maxWidth: .infinity, alignment: .leading)
-                .background(Color.primary.opacity(0.05), in: RoundedRectangle(cornerRadius: 8))
+                .glassCard(cornerRadius: 12)
         }
     }
 }

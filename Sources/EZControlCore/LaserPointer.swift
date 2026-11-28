@@ -1,20 +1,21 @@
 import CoreGraphics
 
 /// Position and visibility of the on-screen laser dot, in global display coordinates (y-down).
-/// Independent of the real mouse pointer, and remembered between uses.
+/// The laser drives the real cursor; the dot appears at the cursor and follows it.
 public struct LaserPointer: Sendable {
-    public private(set) var position: CGPoint
+    public private(set) var position: CGPoint = .zero
     public private(set) var visible = false
 
-    /// Starts at the center of the first (main) display.
-    public init(displays: [CGRect]) {
-        let main = displays.first ?? .zero
-        position = CGPoint(x: main.midX, y: main.midY)
+    public init() {}
+
+    public mutating func show(at cursor: CGPoint, within displays: [CGRect]) {
+        position = clampPoint(cursor, to: displays)
+        visible = true
     }
 
-    public mutating func setVisible(_ on: Bool) { visible = on }
-
-    public mutating func move(dx: Double, dy: Double, within displays: [CGRect]) {
-        position = clampPoint(CGPoint(x: position.x + dx, y: position.y + dy), to: displays)
+    public mutating func follow(_ cursor: CGPoint, within displays: [CGRect]) {
+        position = clampPoint(cursor, to: displays)
     }
+
+    public mutating func hide() { visible = false }
 }

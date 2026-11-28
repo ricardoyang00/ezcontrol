@@ -24,7 +24,7 @@ final class MouseController: InputSink, @unchecked Sendable {
         lock.lock(); defer { lock.unlock() }
         switch message {
         case .auth, .laser, .laserMove: break // laser is handled by LaserOverlay
-        case .move(let dx, let dy): move(dx: dx, dy: dy)
+        case .move(let dx, let dy): _ = move(dx: dx, dy: dy)
         case .click(let b, let n): click(b, count: n)
         case .button(let b, let down): press(b, down: down)
         case .scroll(let dx, let dy): scroll(dx: dx, dy: dy)
@@ -34,6 +34,14 @@ final class MouseController: InputSink, @unchecked Sendable {
 
     private var location: CGPoint { CGEvent(source: nil)?.location ?? .zero }
 
+    /// Current pointer position (global, y-down).
+    var cursorLocation: CGPoint { lock.withLock { location } }
+
+    /// Moves the pointer like the trackpad does and returns where it ended up.
+    func moveCursor(dx: Double, dy: Double) -> CGPoint {
+        lock.withLock { move(dx: dx, dy: dy) }
+    }
+
     static func displayBounds() -> [CGRect] {
         var count: UInt32 = 0
         CGGetActiveDisplayList(0, nil, &count)
@@ -42,7 +50,8 @@ final class MouseController: InputSink, @unchecked Sendable {
         return ids.map(CGDisplayBounds)
     }
 
-    private func move(dx: Double, dy: Double) {
+    @discardableResult
+    private func move(dx: Double, dy: Double) -> CGPoint {
         let ax = accelerate(dx, sensitivity: 1), ay = accelerate(dy, sensitivity: 1)
         let current = location
         let target = clampPoint(CGPoint(x: current.x + ax, y: current.y + ay), to: Self.displayBounds())
@@ -52,10 +61,11 @@ final class MouseController: InputSink, @unchecked Sendable {
         case nil: .mouseMoved
         }
         let button: CGMouseButton = buttons.dragButton == .right ? .right : .left
-        guard let e = CGEvent(mouseEventSource: source, mouseType: type, mouseCursorPosition: target, mouseButton: button) else { return }
+        guard let e = CGEvent(mouseEventSource: source, mouseType: type, mouseCursorPosition: target, mouseButton: button) else { return current }
         e.setIntegerValueField(.mouseEventDeltaX, value: Int64(ax.rounded()))
         e.setIntegerValueField(.mouseEventDeltaY, value: Int64(ay.rounded()))
         e.post(tap: .cghidEventTap)
+        return target
     }
 
     private func mouseEvent(_ b: MouseButton, down: Bool, clickState: Int64 = 1) {

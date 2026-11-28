@@ -18,6 +18,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSPopoverDelegate {
             button.sendAction(on: [.leftMouseUp, .rightMouseUp])
             button.toolTip = "EZControl"
         }
+        popover.appearance = NSAppearance(named: .aqua) // light glass theme, even in Dark Mode
         popover.behavior = .transient // clicking outside closes it; control stays as it is
         popover.delegate = self
         hosting.sizingOptions = .preferredContentSize // popover follows content (settings page, warnings)
