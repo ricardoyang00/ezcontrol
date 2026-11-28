@@ -99,7 +99,8 @@ func receiveText(_ t: URLSessionWebSocketTask) async throws -> String {
     let h = try Harness(); defer { h.server.stop() }
     let ws = h.socket()
     try await ws.send(.string(#"{"t":"auth","code":"123456"}"#))
-    _ = try await receiveText(ws)
+    _ = try await receiveText(ws) // auth ok
+    _ = try await receiveText(ws) // theme
     h.server.stop()
     await #expect(throws: (any Error).self) { _ = try await ws.receive() }
     try h.server.start()
@@ -157,4 +158,23 @@ final class RecordingCounts: @unchecked Sendable {
     ws.cancel(with: .goingAway, reason: nil)
     try await Task.sleep(for: .milliseconds(300))
     #expect(h.sink.messages.isEmpty)
+}
+
+@Test func pairedPhoneReceivesCurrentTheme() async throws {
+    let h = try Harness(); defer { h.server.stop() }
+    h.server.setTheme(ui: .dark, logo: .light)
+    let ws = h.socket()
+    try await ws.send(.string(#"{"t":"auth","code":"123456"}"#))
+    #expect(try await receiveText(ws).contains(#""ok":true"#))
+    #expect(try await receiveText(ws) == themeMessage(ui: .dark, logo: .light))
+}
+
+@Test func themeChangeIsBroadcastToPairedPhones() async throws {
+    let h = try Harness(); defer { h.server.stop() }
+    let ws = h.socket()
+    try await ws.send(.string(#"{"t":"auth","code":"123456"}"#))
+    _ = try await receiveText(ws)
+    _ = try await receiveText(ws) // initial theme
+    h.server.setTheme(ui: .light, logo: .dark)
+    #expect(try await receiveText(ws) == themeMessage(ui: .light, logo: .dark))
 }

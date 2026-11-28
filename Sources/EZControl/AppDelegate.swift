@@ -1,4 +1,5 @@
 import AppKit
+import EZControlCore
 import SwiftUI
 
 @MainActor
@@ -18,12 +19,13 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSPopoverDelegate {
             button.sendAction(on: [.leftMouseUp, .rightMouseUp])
             button.toolTip = "EZControl"
         }
-        popover.appearance = NSAppearance(named: .aqua) // light glass theme, even in Dark Mode
         popover.behavior = .transient // clicking outside closes it; control stays as it is
         popover.delegate = self
         hosting.sizingOptions = .preferredContentSize // popover follows content (settings page, warnings)
         popover.contentViewController = hosting
         state.onEnabledChanged = { [weak self] on in self?.enabledChanged(on) }
+        state.onAppearanceChanged = { [weak self] choice in self?.applyAppearance(choice) }
+        applyAppearance(state.appearance)
         if state.enableAtLaunch { state.enable() }
     }
 
@@ -72,6 +74,15 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSPopoverDelegate {
         statusItem.menu = menu
         statusItem.button?.performClick(nil)
         statusItem.menu = nil // keep left-click for the popover
+    }
+
+    /// nil follows the system; otherwise force light or dark.
+    private func applyAppearance(_ choice: ThemeChoice) {
+        popover.appearance = switch choice {
+        case .system: nil
+        case .light: NSAppearance(named: .aqua)
+        case .dark: NSAppearance(named: .darkAqua)
+        }
     }
 
     @objc private func toggleFromMenu() { state.setEnabled(!state.enabled) }

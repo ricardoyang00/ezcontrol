@@ -5,6 +5,7 @@ import SwiftUI
 struct PairingView: View {
     @ObservedObject var state: AppState
     @State private var showingSettings = false
+    @Environment(\.colorScheme) private var scheme
 
     var body: some View {
         VStack(spacing: 14) {
@@ -30,24 +31,23 @@ struct PairingView: View {
         }
         .padding(18)
         .frame(width: 304)
-        .foregroundStyle(.black)
         .background(NeonBackdrop())
-        .tint(Theme.royal)
+        .tint(Theme.accent(scheme))
     }
 
     private var header: some View {
         HStack(spacing: 10) {
-            Image(nsImage: NSApp.applicationIconImage).resizable().frame(width: 34, height: 34)
+            Image(nsImage: state.logo ?? NSApp.applicationIconImage).resizable().frame(width: 34, height: 34)
                 .shadow(color: Theme.periwinkle.opacity(0.6), radius: 8)
             VStack(alignment: .leading, spacing: 1) {
                 Text("EZControl").font(.system(.headline, design: .rounded).weight(.bold))
                 Text(state.enabled ? "Control is on" : "Control is off")
                     .font(.caption.weight(.medium))
-                    .foregroundStyle(state.enabled ? Theme.royal : .black.opacity(0.45))
+                    .foregroundStyle(state.enabled ? Theme.accent(scheme) : Color.primary.opacity(0.45))
             }
             Spacer()
             Toggle("", isOn: Binding(get: { state.enabled }, set: { state.setEnabled($0) }))
-                .toggleStyle(.switch).labelsHidden().tint(Theme.royal)
+                .toggleStyle(.switch).labelsHidden().tint(Theme.accent(scheme))
                 .shadow(color: state.enabled ? Theme.periwinkle.opacity(0.8) : .clear, radius: 8)
                 .help(state.enabled ? "Turn control off" : "Turn control on")
         }
@@ -59,7 +59,7 @@ struct PairingView: View {
                 Label("Accessibility access needed", systemImage: "exclamationmark.triangle.fill")
                     .font(.callout.weight(.semibold)).foregroundStyle(.orange)
                 Text("Allow EZControl in Privacy & Security › Accessibility so it can move the pointer.")
-                    .font(.caption).foregroundStyle(.black.opacity(0.6))
+                    .font(.caption).foregroundStyle(Color.primary.opacity(0.6))
                     .fixedSize(horizontal: false, vertical: true)
                 Button("Open Settings") { state.openAccessibilitySettings() }.controlSize(.small).glassButton()
             }
@@ -72,10 +72,10 @@ struct PairingView: View {
             VStack(spacing: 2) {
                 Text(formatCode(state.code))
                     .font(.system(size: 42, weight: .bold, design: .rounded).monospacedDigit())
-                    .foregroundStyle(Theme.gradient)
+                    .foregroundStyle(Theme.codeGradient(scheme))
                     .shadow(color: Theme.periwinkle.opacity(0.55), radius: 10)
                     .textSelection(.enabled)
-                Text("PAIRING CODE").font(.caption2.weight(.semibold)).tracking(1.2).foregroundStyle(.black.opacity(0.45))
+                Text("PAIRING CODE").font(.caption2.weight(.semibold)).tracking(1.2).foregroundStyle(Color.primary.opacity(0.45))
             }
 
             if let url = state.url {
@@ -90,11 +90,11 @@ struct PairingView: View {
                     Button {
                         NSPasteboard.general.clearContents()
                         NSPasteboard.general.setString(url, forType: .string)
-                    } label: { Image(systemName: "doc.on.doc").foregroundStyle(Theme.royal) }
+                    } label: { Image(systemName: "doc.on.doc").foregroundStyle(Theme.accent(scheme)) }
                     .buttonStyle(.borderless).help("Copy URL")
                 }
                 Text("Scan or open this on a phone on the same Wi‑Fi, then enter the code.")
-                    .font(.caption).foregroundStyle(.black.opacity(0.5)).multilineTextAlignment(.center)
+                    .font(.caption).foregroundStyle(Color.primary.opacity(0.5)).multilineTextAlignment(.center)
                     .fixedSize(horizontal: false, vertical: true)
             } else {
                 Text("No Wi‑Fi or Ethernet connection found.").font(.callout).foregroundStyle(.orange)
@@ -105,11 +105,11 @@ struct PairingView: View {
         .glassCard(cornerRadius: 20)
 
         HStack(spacing: 6) {
-            Circle().fill(state.clients > 0 ? Theme.royal : Color.black.opacity(0.2)).frame(width: 8, height: 8)
+            Circle().fill(state.clients > 0 ? Theme.accent(scheme) : Color.primary.opacity(0.2)).frame(width: 8, height: 8)
                 .shadow(color: state.clients > 0 ? Theme.periwinkle : .clear, radius: 5)
             Text(state.clients == 0 ? "No devices connected"
                  : state.clients == 1 ? "1 device connected" : "\(state.clients) devices connected")
-                .font(.caption).foregroundStyle(.black.opacity(0.55))
+                .font(.caption).foregroundStyle(Color.primary.opacity(0.55))
         }
     }
 
@@ -119,7 +119,7 @@ struct PairingView: View {
                 .font(.system(size: 30)).foregroundStyle(Theme.gradient)
                 .shadow(color: Theme.periwinkle.opacity(0.6), radius: 8)
             Text("Flip the switch to control this Mac from your phone's browser.")
-                .font(.callout).foregroundStyle(.black.opacity(0.6)).multilineTextAlignment(.center)
+                .font(.callout).foregroundStyle(Color.primary.opacity(0.6)).multilineTextAlignment(.center)
                 .fixedSize(horizontal: false, vertical: true)
         }
         .padding(16)

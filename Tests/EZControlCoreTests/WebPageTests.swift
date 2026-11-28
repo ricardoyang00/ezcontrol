@@ -30,3 +30,18 @@ import Testing
     #expect(WebPage.html.contains("addEventListener('visibilitychange', () => { if (document.hidden) releaseAll(); })"))
     #expect(WebPage.html.contains("addEventListener('pagehide', releaseAll)"))
 }
+
+@Test func laserDotIsClassicRed() {
+    #expect(WebPage.html.contains("--laser: #ff3b30"))
+    #expect(WebPage.html.contains("background: radial-gradient(circle, var(--white) 0 22%, var(--laser) 45%"))
+}
+
+@Test func pageSupportsSystemLightAndDarkThemes() {
+    let html = WebPage.html
+    #expect(html.contains(":root[data-theme=\"dark\"]"))
+    #expect(html.contains("@media (prefers-color-scheme: dark) { :root:not([data-theme=\"light\"])"))
+    #expect(html.contains(":root[data-logo=\"dark\"]"))
+    #expect(html.contains("@media (prefers-color-scheme: dark) { :root:not([data-logo=\"light\"])"))
+    #expect(html.contains("m.t === 'theme'"))
+    #expect(!html.contains("\\#("), "unexpanded Swift interpolation")
+}

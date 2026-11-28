@@ -1,7 +1,7 @@
 import AppKit
 import EZControlCore
 
-/// A glowing neon dot drawn above everything (including full-screen presentations),
+/// A glowing red laser dot drawn above everything (including full-screen presentations),
 /// click-through. It rides on the real cursor, which the phone's laser pad moves.
 @MainActor
 final class LaserOverlay {
@@ -56,18 +56,19 @@ final class LaserOverlay {
     }
 }
 
-/// Neon dot in the brand colors: white-hot core, royal ring, periwinkle glow.
+/// Classic red laser dot: white-hot core, red center, soft red glow.
 private final class LaserDotView: NSView {
     override func draw(_ dirtyRect: NSRect) {
         guard let ctx = NSGraphicsContext.current?.cgContext else { return }
         let c = CGPoint(x: bounds.midX, y: bounds.midY)
         let glow = CGGradient(colorsSpace: CGColorSpace(name: CGColorSpace.sRGB), colors: [
-            Palette.periwinkle.cgColor(alpha: 0.75), Palette.periwinkle.cgColor(alpha: 0),
+            CGColor(srgbRed: 1, green: 0.15, blue: 0.1, alpha: 0.6),
+            CGColor(srgbRed: 1, green: 0.1, blue: 0.1, alpha: 0),
         ] as CFArray, locations: [0, 1])!
         ctx.drawRadialGradient(glow, startCenter: c, startRadius: 4, endCenter: c, endRadius: bounds.width / 2, options: [])
-        ctx.setFillColor(Palette.royal.cgColor())
+        ctx.setFillColor(CGColor(srgbRed: 1, green: 0.23, blue: 0.19, alpha: 1)) // #ff3b30
         ctx.fillEllipse(in: CGRect(x: c.x - 8, y: c.y - 8, width: 16, height: 16))
-        ctx.setFillColor(Palette.white.cgColor(alpha: 0.95))
+        ctx.setFillColor(CGColor(srgbRed: 1, green: 0.88, blue: 0.85, alpha: 0.95))
         ctx.fillEllipse(in: CGRect(x: c.x - 3.5, y: c.y - 3.5, width: 7, height: 7))
     }
 }

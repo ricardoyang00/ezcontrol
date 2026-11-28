@@ -11,7 +11,8 @@ cp "$BIN" "$APP/Contents/MacOS/EZControl"
 cp Resources/Info.plist "$APP/Contents/Info.plist"
 "$BIN" --render-icon build/AppIcon.iconset
 iconutil -c icns build/AppIcon.iconset -o "$APP/Contents/Resources/AppIcon.icns"
-cp build/AppIcon.iconset/icon_512x512@2x.png docs/logo.png
+"$BIN" --render-logo docs/logo.png light
+"$BIN" --render-logo docs/logo-dark.png dark
 # Sign with a stable identity so macOS keeps the Accessibility permission across rebuilds.
 # Ad-hoc signatures are tied to the exact binary hash, so each rebuild looks like a new app.
 IDENTITY="${EZ_SIGN_IDENTITY:-$(security find-identity -v -p codesigning | awk -F'"' '/Apple Development|Developer ID Application/ {print $2; exit}')}"

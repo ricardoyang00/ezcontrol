@@ -26,6 +26,7 @@ public final class ControlServer: @unchecked Sendable {
     private let queue = DispatchQueue(label: "ezcontrol.server")
     private var listener: NWListener?
     private var clients: [ObjectIdentifier: Client] = [:]
+    private var theme = themeMessage(ui: .system, logo: .system)
 
     public init(port: UInt16 = 8765, pairing: PairingSession, sink: InputSink) {
         self.port = port
@@ -64,6 +65,15 @@ public final class ControlServer: @unchecked Sendable {
             throw ControlServerError.couldNotListen(why)
         }
         queue.sync { self.listener = listener }
+    }
+
+    /// Sets the theme phones should use and pushes it to every paired phone.
+    public func setTheme(ui: ThemeChoice, logo: ThemeChoice) {
+        let message = themeMessage(ui: ui, logo: logo)
+        queue.async {
+            self.theme = message
+            for c in self.clients.values where c.authenticated { c.send(text: message) }
+        }
     }
 
     public func stop() {
@@ -115,6 +125,7 @@ public final class ControlServer: @unchecked Sendable {
             client.send(text: #"{"t":"auth","ok":\#(result == .ok),"locked":\#(result == .locked)}"#)
             if result == .ok {
                 if !client.authenticated { client.authenticated = true; notifyCount() }
+                client.send(text: theme)
             } else {
                 client.wrongAttempts += 1
                 if client.wrongAttempts >= Self.maxWrongPerConnection { client.close() }
