@@ -3,7 +3,7 @@ import Foundation
 /// User preferences, persisted in UserDefaults.
 public final class SettingsStore: @unchecked Sendable {
     public static let defaultPort: UInt16 = 8765
-    private let defaults: UserDefaults
+    fileprivate let defaults: UserDefaults
 
     public init(defaults: UserDefaults = .standard) {
         self.defaults = defaults
@@ -44,5 +44,18 @@ public final class SettingsStore: @unchecked Sendable {
 
     public func resetSavedCode() {
         defaults.removeObject(forKey: "savedCode")
+    }
+}
+
+extension SettingsStore {
+    /// Turning "keep" on adopts the code currently in use (if any), so it is the one that stays.
+    /// Turning it off forgets the saved code.
+    public func setKeepSameCode(_ on: Bool, currentCode: String?) {
+        keepSameCode = on
+        if on, let code = currentCode, code.count == 6, code.allSatisfy(\.isNumber) {
+            defaults.set(code, forKey: "savedCode")
+        } else if !on {
+            resetSavedCode()
+        }
     }
 }

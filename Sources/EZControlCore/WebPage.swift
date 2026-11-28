@@ -62,13 +62,21 @@ public enum WebPage {
   .sens input { flex: 1; accent-color: var(--accent); }
 
   /* Slides */
-  #slides .big { flex: 1; display: flex; flex-direction: column; gap: 12px; min-height: 0; }
+  #laser { flex: 1; min-height: 120px; border-radius: 20px; border: 1px solid var(--line); touch-action: none;
+    background: radial-gradient(120% 80% at 50% 0%, #241a24, var(--panel)); position: relative; overflow: hidden;
+    display: grid; place-items: center; transition: border-color .15s; }
+  #laser .hint { color: #6b5560; font-size: 14px; text-align: center; line-height: 1.6; pointer-events: none; }
+  #laser .hint b { color: #ff6b5e; font-weight: 600; }
+  #laser.on { border-color: #ff4b3e88; }
+  #laser .dot { position: absolute; width: 22px; height: 22px; margin: -11px 0 0 -11px; border-radius: 50%;
+    background: #ff3b30; box-shadow: 0 0 18px 6px #ff3b3088; opacity: 0; transition: opacity .15s; pointer-events: none; }
+  #laser.on .dot { opacity: 1; }
+  .nav { display: flex; gap: 12px; height: 34%; min-height: 130px; }
+  #prev { flex: 1; font-size: 22px; }
   #next { flex: 2; font-size: 30px; border: 0; color: #fff;
     background: linear-gradient(160deg, #6a5cff, #2d9bff); box-shadow: 0 10px 30px #2d6bff40; }
-  #prev { flex: 1; font-size: 24px; }
-  #next span, #prev span { display: block; font-size: 14px; font-weight: 500; opacity: .75; margin-top: 4px; }
-  .row { display: flex; gap: 12px; height: 56px; }
-  .row button { flex: 1; font-size: 15px; color: var(--dim); }
+  #next span, #prev span { display: block; font-size: 13px; font-weight: 500; opacity: .75; margin-top: 4px; }
+  .exit { height: 50px; font-size: 15px; color: var(--dim); }
   .banner { position: fixed; left: 50%; top: calc(env(safe-area-inset-top) + 56px); transform: translateX(-50%);
     background: #2a2f42; color: var(--text); padding: 8px 14px; border-radius: 999px; font-size: 14px;
     opacity: 0; transition: opacity .2s; pointer-events: none; }
@@ -103,14 +111,12 @@ public enum WebPage {
   </section>
 
   <section id="slides">
-    <div class="big">
-      <button class="btn" id="next" data-key="next">Next ▶<span>or swipe left</span></button>
-      <button class="btn" id="prev" data-key="prev">◀ Previous</button>
+    <div id="laser"><div class="dot"></div><div class="hint"><b>Laser pointer</b><br>Hold &amp; drag here to point</div></div>
+    <div class="nav">
+      <button class="btn" id="prev" data-key="prev">◀<span>Previous</span></button>
+      <button class="btn" id="next" data-key="next">Next ▶<span>Next slide</span></button>
     </div>
-    <div class="row">
-      <button class="btn" data-key="black">Black screen</button>
-      <button class="btn" data-key="escape">Exit</button>
-    </div>
+    <button class="btn exit" data-key="escape">Exit presentation</button>
   </section>
 </main>
 <div class="banner" id="banner"></div>
@@ -181,13 +187,14 @@ public enum WebPage {
   sens.value = localStorage.getItem('ezsens') || sens.value;
   sens.oninput = () => localStorage.setItem('ezsens', sens.value);
 
-  let mdx = 0, mdy = 0, sdx = 0, sdy = 0, frame = 0;
+  let mdx = 0, mdy = 0, sdx = 0, sdy = 0, ldx = 0, ldy = 0, frame = 0;
   function queue() { if (!frame) frame = requestAnimationFrame(flush); }
   function flush() {
     frame = 0;
     const k = parseFloat(sens.value);
     if (mdx || mdy) { send({ t: 'move', dx: +(mdx * k).toFixed(2), dy: +(mdy * k).toFixed(2) }); mdx = mdy = 0; }
     if (sdx || sdy) { send({ t: 'scroll', dx: Math.round(sdx * 1.5), dy: Math.round(sdy * 1.5) }); sdx = sdy = 0; }
+    if (ldx || ldy) { send({ t: 'laser', dx: +(ldx * k * 1.6).toFixed(2), dy: +(ldy * k * 1.6).toFixed(2) }); ldx = ldy = 0; }
   }
 
   const TAP_MS = 250, DOUBLE_MS = 300, SLOP = 8;
@@ -277,14 +284,36 @@ public enum WebPage {
   // ---------- slides ----------
   function slideKey(k) { if (navigator.vibrate) navigator.vibrate(12); send({ t: 'key', k }); }
   for (const b of document.querySelectorAll('[data-key]')) b.addEventListener('click', () => slideKey(b.dataset.key));
-  let swipe = null;
-  $('#slides').addEventListener('touchstart', (e) => { swipe = { x: e.touches[0].clientX, y: e.touches[0].clientY }; }, { passive: true });
-  $('#slides').addEventListener('touchend', (e) => {
-    if (!swipe) return;
-    const t = e.changedTouches[0], dx = t.clientX - swipe.x, dy = t.clientY - swipe.y;
-    swipe = null;
-    if (Math.abs(dx) > 60 && Math.abs(dx) > Math.abs(dy) * 1.5) { e.preventDefault(); slideKey(dx < 0 ? 'next' : 'prev'); }
-  });
+
+  // Laser: hold to show the red dot on the Mac, drag to move it, lift to hide it.
+  const laser = $('#laser'), laserDot = laser.querySelector('.dot');
+  let lp = null;
+  function laserStart(x, y) {
+    lp = { x, y }; placeDot(x, y); laser.classList.add('on');
+    if (navigator.vibrate) navigator.vibrate(8);
+    send({ t: 'laser', on: true });
+  }
+  function laserMove(x, y) {
+    if (!lp) return;
+    ldx += x - lp.x; ldy += y - lp.y; lp = { x, y }; placeDot(x, y); queue();
+  }
+  function laserEnd() {
+    if (!lp) return;
+    lp = null; flush(); laser.classList.remove('on');
+    send({ t: 'laser', on: false });
+  }
+  function placeDot(x, y) {
+    const r = laser.getBoundingClientRect();
+    laserDot.style.left = (x - r.left) + 'px'; laserDot.style.top = (y - r.top) + 'px';
+  }
+  laser.addEventListener('touchstart', (e) => { e.preventDefault(); const t = e.touches[0]; if (!lp) laserStart(t.clientX, t.clientY); }, { passive: false });
+  laser.addEventListener('touchmove', (e) => { e.preventDefault(); const t = e.touches[0]; laserMove(t.clientX, t.clientY); }, { passive: false });
+  laser.addEventListener('touchend', (e) => { e.preventDefault(); if (e.touches.length === 0) laserEnd(); }, { passive: false });
+  laser.addEventListener('touchcancel', laserEnd);
+  laser.addEventListener('mousedown', (e) => laserStart(e.clientX, e.clientY));
+  window.addEventListener('mousemove', (e) => laserMove(e.clientX, e.clientY));
+  window.addEventListener('mouseup', laserEnd);
+  document.addEventListener('visibilitychange', () => { if (document.hidden) laserEnd(); });
   document.addEventListener('gesturestart', (e) => e.preventDefault());
 
   connect();

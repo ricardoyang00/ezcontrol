@@ -58,3 +58,23 @@ func freshDefaults() -> UserDefaults {
     for _ in 0..<5 { s.resetSavedCode(); if s.pairingCode() != first { changed = true; break } }
     #expect(changed)
 }
+
+/// Regression: ticking "Keep the same code" while control is on must keep the code
+/// currently on screen, not mint a new one on the next turn-on.
+@Test func turningOnKeepSameCodeKeepsTheCurrentCode() {
+    let d = freshDefaults()
+    let s = SettingsStore(defaults: d)
+    let onScreen = s.pairingCode()          // session started with keep = off
+    s.setKeepSameCode(true, currentCode: onScreen)
+    #expect(s.pairingCode() == onScreen)
+    #expect(SettingsStore(defaults: d).pairingCode() == onScreen)
+}
+
+@Test func turningOffKeepSameCodeForgetsIt() {
+    let d = freshDefaults()
+    let s = SettingsStore(defaults: d)
+    s.setKeepSameCode(true, currentCode: "123456")
+    s.setKeepSameCode(false, currentCode: "123456")
+    #expect(!s.keepSameCode)
+    #expect(d.string(forKey: "savedCode") == nil)
+}

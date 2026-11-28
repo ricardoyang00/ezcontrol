@@ -25,7 +25,6 @@ import Testing
 @Test func parsesKeys() {
     #expect(ControlMessage.parse(#"{"t":"key","k":"next"}"#) == .key(.next))
     #expect(ControlMessage.parse(#"{"t":"key","k":"prev"}"#) == .key(.prev))
-    #expect(ControlMessage.parse(#"{"t":"key","k":"black"}"#) == .key(.black))
     #expect(ControlMessage.parse(#"{"t":"key","k":"escape"}"#) == .key(.escape))
 }
 
@@ -41,4 +40,18 @@ import Testing
 @Test func clampsHugeDeltas() {
     #expect(ControlMessage.parse(#"{"t":"move","dx":1e9,"dy":-1e9}"#) == .move(dx: 2000, dy: -2000))
     #expect(ControlMessage.parse(#"{"t":"click","b":"left","n":50}"#) == .click(button: .left, count: 3))
+}
+
+@Test func blackScreenKeyIsGone() {
+    #expect(ControlMessage.parse(#"{"t":"key","k":"black"}"#) == nil)
+}
+
+@Test func parsesLaserOnOff() {
+    #expect(ControlMessage.parse(#"{"t":"laser","on":true}"#) == .laser(on: true))
+    #expect(ControlMessage.parse(#"{"t":"laser","on":false}"#) == .laser(on: false))
+}
+
+@Test func parsesLaserMove() {
+    #expect(ControlMessage.parse(#"{"t":"laser","dx":4,"dy":-2}"#) == .laserMove(dx: 4, dy: -2))
+    #expect(ControlMessage.parse(#"{"t":"laser"}"#) == nil)
 }

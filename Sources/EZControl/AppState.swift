@@ -15,7 +15,9 @@ final class AppState: ObservableObject {
     // Settings (mirrored from SettingsStore so SwiftUI updates).
     @Published var enableAtLaunch: Bool { didSet { settings.enableAtLaunch = enableAtLaunch } }
     @Published var reverseScroll: Bool { didSet { settings.reverseScroll = reverseScroll; mouse.reverseScroll = reverseScroll } }
-    @Published var keepSameCode: Bool { didSet { settings.keepSameCode = keepSameCode } }
+    @Published var keepSameCode: Bool {
+        didSet { settings.setKeepSameCode(keepSameCode, currentCode: enabled ? code : nil) }
+    }
     @Published private(set) var port: UInt16
     @Published private(set) var launchAtLogin = SMAppService.mainApp.status == .enabled
     @Published private(set) var settingsError: String?
@@ -24,6 +26,7 @@ final class AppState: ObservableObject {
 
     private let settings = SettingsStore()
     private let mouse = MouseController()
+    private lazy var input = InputRouter(mouse: mouse, laser: LaserOverlay())
     private var server: ControlServer?
     private var trustTimer: Timer?
     private var promptedForAccessibility = false
@@ -46,8 +49,14 @@ final class AppState: ObservableObject {
         accessibilityTrusted = MouseController.ensureAccessibility(prompt: !promptedForAccessibility)
         promptedForAccessibility = true
         let pairing = PairingSession(code: settings.pairingCode())
-        let server = ControlServer(port: port, pairing: pairing, sink: mouse)
-        server.onClientsChanged = { [weak self] n in Task { @MainActor in self?.clients = n } }
+        let server = ControlServer(port: port, pairing: pairing, sink: input)
+        server.onClientsChanged = { [weak self] n in
+            Task { @MainActor in
+                guard let self else { return }
+                if n < self.clients { self.input.handle(.laser(on: false)) } // a phone dropped mid-laser
+                self.clients = n
+            }
+        }
         do {
             try server.start()
         } catch {
@@ -66,6 +75,7 @@ final class AppState: ObservableObject {
         guard enabled else { return }
         server?.stop()
         server = nil
+        input.handle(.laser(on: false)) // never leave a dot on screen
         enabled = false
         clients = 0
         code = ""

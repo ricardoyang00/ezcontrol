@@ -24,7 +24,7 @@ final class MouseController: InputSink, @unchecked Sendable {
     func handle(_ message: ControlMessage) {
         lock.lock(); defer { lock.unlock() }
         switch message {
-        case .auth: break
+        case .auth, .laser, .laserMove: break // laser is handled by LaserOverlay
         case .move(let dx, let dy): move(dx: dx, dy: dy)
         case .click(let b, let n): click(b, count: n)
         case .button(let b, let down): press(b, down: down)
@@ -35,7 +35,7 @@ final class MouseController: InputSink, @unchecked Sendable {
 
     private var location: CGPoint { CGEvent(source: nil)?.location ?? .zero }
 
-    private func displayBounds() -> [CGRect] {
+    static func displayBounds() -> [CGRect] {
         var count: UInt32 = 0
         CGGetActiveDisplayList(0, nil, &count)
         var ids = [CGDirectDisplayID](repeating: 0, count: Int(count))
@@ -46,7 +46,7 @@ final class MouseController: InputSink, @unchecked Sendable {
     private func move(dx: Double, dy: Double) {
         let ax = accelerate(dx, sensitivity: 1), ay = accelerate(dy, sensitivity: 1)
         let current = location
-        let target = clampPoint(CGPoint(x: current.x + ax, y: current.y + ay), to: displayBounds())
+        let target = clampPoint(CGPoint(x: current.x + ax, y: current.y + ay), to: Self.displayBounds())
         let type: CGEventType = leftDown ? .leftMouseDragged : rightDown ? .rightMouseDragged : .mouseMoved
         let button: CGMouseButton = rightDown && !leftDown ? .right : .left
         guard let e = CGEvent(mouseEventSource: source, mouseType: type, mouseCursorPosition: target, mouseButton: button) else { return }
@@ -95,7 +95,6 @@ final class MouseController: InputSink, @unchecked Sendable {
         let code: CGKeyCode = switch k {
         case .next: 124   // right arrow
         case .prev: 123   // left arrow
-        case .black: 11   // B
         case .escape: 53  // esc
         }
         for down in [true, false] {
