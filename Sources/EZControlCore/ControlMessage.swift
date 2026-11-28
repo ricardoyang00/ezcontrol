@@ -1,7 +1,7 @@
 import Foundation
 
 public enum MouseButton: String, Sendable { case left, right }
-public enum SlideKey: String, Sendable { case next, prev, black, escape }
+public enum SlideKey: String, Sendable { case next, prev, escape }
 
 /// One message from the phone. Wire format is a small JSON object keyed by "t".
 public enum ControlMessage: Equatable, Sendable {
@@ -11,6 +11,8 @@ public enum ControlMessage: Equatable, Sendable {
     case button(button: MouseButton, down: Bool)
     case scroll(dx: Double, dy: Double)
     case key(SlideKey)
+    case laser(on: Bool)
+    case laserMove(dx: Double, dy: Double)
 
     static let maxDelta = 2000.0
     static let maxLength = 1024
@@ -42,6 +44,10 @@ public enum ControlMessage: Equatable, Sendable {
         case "btn":
             guard let b = button(), let down = obj["down"] as? Bool else { return nil }
             return .button(button: b, down: down)
+        case "laser":
+            if let on = obj["on"] as? Bool { return .laser(on: on) }
+            guard let dx = num("dx"), let dy = num("dy") else { return nil }
+            return .laserMove(dx: dx, dy: dy)
         case "key":
             return (obj["k"] as? String).flatMap(SlideKey.init).map { .key($0) }
         default:
