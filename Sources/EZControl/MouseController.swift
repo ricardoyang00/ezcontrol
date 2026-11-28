@@ -7,8 +7,7 @@ import EZControlCore
 final class MouseController: InputSink, @unchecked Sendable {
     private let source = CGEventSource(stateID: .hidSystemState)
     private let lock = NSLock()
-    private var leftDown = false
-    private var rightDown = false
+    private var buttons = ButtonState()
     private var _reverseScroll = false
 
     var reverseScroll: Bool {
@@ -47,8 +46,12 @@ final class MouseController: InputSink, @unchecked Sendable {
         let ax = accelerate(dx, sensitivity: 1), ay = accelerate(dy, sensitivity: 1)
         let current = location
         let target = clampPoint(CGPoint(x: current.x + ax, y: current.y + ay), to: Self.displayBounds())
-        let type: CGEventType = leftDown ? .leftMouseDragged : rightDown ? .rightMouseDragged : .mouseMoved
-        let button: CGMouseButton = rightDown && !leftDown ? .right : .left
+        let type: CGEventType = switch buttons.dragButton {
+        case .left: .leftMouseDragged
+        case .right: .rightMouseDragged
+        case nil: .mouseMoved
+        }
+        let button: CGMouseButton = buttons.dragButton == .right ? .right : .left
         guard let e = CGEvent(mouseEventSource: source, mouseType: type, mouseCursorPosition: target, mouseButton: button) else { return }
         e.setIntegerValueField(.mouseEventDeltaX, value: Int64(ax.rounded()))
         e.setIntegerValueField(.mouseEventDeltaY, value: Int64(ay.rounded()))
@@ -73,13 +76,11 @@ final class MouseController: InputSink, @unchecked Sendable {
     private func click(_ b: MouseButton, count: Int) {
         mouseEvent(b, down: true, clickState: Int64(count))
         mouseEvent(b, down: false, clickState: Int64(count))
+        buttons.clicked(b)
     }
 
     private func press(_ b: MouseButton, down: Bool) {
-        switch b {
-        case .left: guard leftDown != down else { return }; leftDown = down
-        case .right: guard rightDown != down else { return }; rightDown = down
-        }
+        guard buttons.press(b, down: down) else { return }
         mouseEvent(b, down: down)
     }
 

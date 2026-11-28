@@ -24,3 +24,9 @@ import Testing
     #expect(!WebPage.html.contains(#"data-key="black""#))
     #expect(!WebPage.html.contains("Black screen"))
 }
+
+@Test func pageReleasesHeldButtonsWhenHidden() {
+    #expect(WebPage.html.contains("function releaseAll()"))
+    #expect(WebPage.html.contains("addEventListener('visibilitychange', () => { if (document.hidden) releaseAll(); })"))
+    #expect(WebPage.html.contains("addEventListener('pagehide', releaseAll)"))
+}

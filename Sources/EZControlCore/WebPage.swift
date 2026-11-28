@@ -269,6 +269,7 @@ public enum WebPage {
   pad.addEventListener('contextmenu', (e) => { e.preventDefault(); send({ t: 'click', b: 'right' }); });
 
   // Hold-able Left / Right buttons.
+  const buttonReleasers = [];
   for (const b of document.querySelectorAll('[data-btn]')) {
     let down = false;
     const up = () => { if (!down) return; down = false; b.classList.remove('down'); send({ t: 'btn', b: b.dataset.btn, down: false }); };
@@ -278,6 +279,7 @@ public enum WebPage {
       send({ t: 'btn', b: b.dataset.btn, down: true });
     });
     b.addEventListener('pointerup', up); b.addEventListener('pointercancel', up); b.addEventListener('pointerleave', up);
+    buttonReleasers.push(up);
     b.addEventListener('contextmenu', (e) => e.preventDefault());
   }
 
@@ -313,7 +315,16 @@ public enum WebPage {
   laser.addEventListener('mousedown', (e) => laserStart(e.clientX, e.clientY));
   window.addEventListener('mousemove', (e) => laserMove(e.clientX, e.clientY));
   window.addEventListener('mouseup', laserEnd);
-  document.addEventListener('visibilitychange', () => { if (document.hidden) laserEnd(); });
+
+  // Never leave anything held on the Mac when the phone locks, switches apps or reloads.
+  function releaseAll() {
+    for (const up of buttonReleasers) up();
+    if (g && g.dragging) send({ t: 'btn', b: 'left', down: false });
+    g = null; pad.classList.remove('active');
+    laserEnd();
+  }
+  document.addEventListener('visibilitychange', () => { if (document.hidden) releaseAll(); });
+  window.addEventListener('pagehide', releaseAll);
   document.addEventListener('gesturestart', (e) => e.preventDefault());
 
   connect();
