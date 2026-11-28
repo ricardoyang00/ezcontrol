@@ -82,8 +82,25 @@ final class AppState: ObservableObject {
         let resolved = logoStyle.resolved(systemIsDark: systemIsDark)
         logo = IconRenderer.image(resolved, points: 64)
         if let logo { NSApp.applicationIconImage = logo }
+        applyBundleIcon(resolved)
         onAppearanceChanged?(appearance)
         server?.setTheme(ui: appearance, logo: logoStyle, laser: laserColor)
+    }
+
+    private var appliedBundleIcon: ResolvedTheme?
+
+    /// The app is menu-bar only, so `applicationIconImage` (the Dock tile) is never seen. Finder,
+    /// Launchpad, Spotlight and Login Items show the bundle's icon, so set a custom one there.
+    /// The bundled AppIcon.icns is the light logo: light removes the custom icon (keeping the
+    /// bundle clean for strict signature checks), dark sets it.
+    private func applyBundleIcon(_ theme: ResolvedTheme) {
+        guard theme != appliedBundleIcon else { return }
+        let path = Bundle.main.bundlePath
+        guard path.hasSuffix(".app") else { return } // `swift run` has no bundle
+        let image = theme == .dark ? IconRenderer.image(.dark, points: 512) : nil
+        if NSWorkspace.shared.setIcon(image, forFile: path, options: []) {
+            appliedBundleIcon = theme
+        }
     }
 
     func setEnabled(_ on: Bool) { on ? enable() : disable() }
