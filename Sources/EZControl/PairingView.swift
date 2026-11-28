@@ -13,6 +13,7 @@ struct PairingView: View {
                 SettingsView(state: state) { showingSettings = false }
             } else {
                 header
+                UpdateBanner(updater: state.updater)
                 if state.enabled { onContent } else { offContent }
                 if let error = state.error {
                     Text(error).font(.callout).foregroundStyle(.red).multilineTextAlignment(.center)
@@ -125,5 +126,24 @@ struct PairingView: View {
         .padding(16)
         .frame(maxWidth: .infinity)
         .glassCard(cornerRadius: 20)
+    }
+}
+
+/// Shown when a background check found a newer version.
+private struct UpdateBanner: View {
+    @ObservedObject var updater: Updater
+    @Environment(\.colorScheme) private var scheme
+
+    var body: some View {
+        if let version = updater.availableVersion {
+            HStack(spacing: 8) {
+                Image(systemName: "arrow.down.circle.fill").foregroundStyle(Theme.accent(scheme))
+                Text("EZControl \(version) is available").font(.callout.weight(.medium))
+                Spacer()
+                Button("Update") { updater.checkForUpdates() }.controlSize(.small).glassButton(prominent: true)
+            }
+            .padding(10)
+            .glassCard(cornerRadius: 12)
+        }
     }
 }

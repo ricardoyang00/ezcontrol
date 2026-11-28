@@ -14,6 +14,11 @@
     <key>LSUIElement</key><true/>
     <key>NSHighResolutionCapable</key><true/>
     <key>NSLocalNetworkUsageDescription</key><string>EZControl serves a remote-control page to your phone on the local network.</string>
+    <!-- Sparkle auto-updates: the feed is attached to every GitHub release by scripts/release.sh -->
+    <key>SUFeedURL</key><string>https://github.com/ricardoyang00/ezcontrol/releases/latest/download/appcast.xml</string>
+    <key>SUPublicEDKey</key><string>3Gq7iRe6JayJJGW0+Hjre11M0fEaVcRb4sve6WZQ3i4=</string>
+    <key>SUEnableAutomaticChecks</key><true/>
+    <key>SUScheduledCheckInterval</key><integer>86400</integer>
     <key>NSHumanReadableCopyright</key><string>EZControl</string>
 </dict>
 </plist>

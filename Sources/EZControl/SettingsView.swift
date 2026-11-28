@@ -46,6 +46,10 @@ struct SettingsView: View {
                 Toggle("Reverse scroll direction", isOn: $state.reverseScroll)
             }
 
+            group("Updates") {
+                UpdateSettings(updater: state.updater)
+            }
+
             group("Network") {
                 HStack {
                     Text("Port")
@@ -88,6 +92,21 @@ struct SettingsView: View {
                 .padding(10)
                 .frame(maxWidth: .infinity, alignment: .leading)
                 .glassCard(cornerRadius: 12)
+        }
+    }
+}
+
+private struct UpdateSettings: View {
+    @ObservedObject var updater: Updater
+
+    var body: some View {
+        Toggle("Check for updates automatically", isOn: $updater.automaticallyChecks)
+        Toggle("Download and install automatically", isOn: $updater.automaticallyInstalls)
+            .disabled(!updater.automaticallyChecks)
+        HStack {
+            Text("Version \(updater.currentVersion)").font(.caption).foregroundStyle(.secondary)
+            Spacer()
+            Button("Check for Updates…") { updater.checkForUpdates() }.controlSize(.small).glassButton()
         }
     }
 }
