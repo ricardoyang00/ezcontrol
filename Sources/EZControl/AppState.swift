@@ -31,6 +31,7 @@ final class AppState: ObservableObject {
     private var appearanceObservation: NSKeyValueObservation?
 
     var onEnabledChanged: ((Bool) -> Void)?
+    let updater = Updater()
 
     private let settings = SettingsStore()
     private let mouse = MouseController()

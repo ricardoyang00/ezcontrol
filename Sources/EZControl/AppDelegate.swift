@@ -69,6 +69,9 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSPopoverDelegate {
         let info = NSMenuItem(title: "Show EZControl", action: #selector(showPopover), keyEquivalent: "")
         info.target = self
         menu.addItem(info)
+        let updates = NSMenuItem(title: "Check for Updates…", action: #selector(checkForUpdates), keyEquivalent: "")
+        updates.target = self
+        menu.addItem(updates)
         menu.addItem(.separator())
         menu.addItem(NSMenuItem(title: "Quit EZControl", action: #selector(NSApplication.terminate(_:)), keyEquivalent: "q"))
         statusItem.menu = menu
@@ -84,6 +87,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSPopoverDelegate {
         case .dark: NSAppearance(named: .darkAqua)
         }
     }
+
+    @objc private func checkForUpdates() { state.updater.checkForUpdates() }
 
     @objc private func toggleFromMenu() { state.setEnabled(!state.enabled) }
 }
