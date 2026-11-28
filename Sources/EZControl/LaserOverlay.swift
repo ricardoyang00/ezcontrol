@@ -1,35 +1,31 @@
 import AppKit
 import EZControlCore
 
-/// A glowing red dot drawn above everything (including full-screen presentations),
-/// click-through, moved by the phone's laser pad.
+/// A glowing neon dot drawn above everything (including full-screen presentations),
+/// click-through. It rides on the real cursor, which the phone's laser pad moves.
 @MainActor
 final class LaserOverlay {
-    private static let size: CGFloat = 44
-    private var laser = LaserPointer(displays: MouseController.displayBounds())
+    private static let size: CGFloat = 48
+    private var laser = LaserPointer()
     private lazy var window: NSWindow = makeWindow()
 
-    func handle(_ message: ControlMessage) {
-        switch message {
-        case .laser(let on):
-            laser.setVisible(on)
-            on ? show() : hide()
-        case .laserMove(let dx, let dy):
-            laser.move(dx: dx, dy: dy, within: MouseController.displayBounds())
-            place()
-        default:
-            break
-        }
-    }
-
-    private func show() {
+    func show(at cursor: CGPoint) {
+        laser.show(at: cursor, within: MouseController.displayBounds())
         place()
         window.alphaValue = 0
         window.orderFrontRegardless()
         NSAnimationContext.runAnimationGroup { $0.duration = 0.12; window.animator().alphaValue = 1 }
     }
 
-    private func hide() {
+    func follow(_ cursor: CGPoint) {
+        guard laser.visible else { return }
+        laser.follow(cursor, within: MouseController.displayBounds())
+        place()
+    }
+
+    func hide() {
+        guard laser.visible else { return }
+        laser.hide()
         NSAnimationContext.runAnimationGroup({ $0.duration = 0.35; window.animator().alphaValue = 0 }) { [weak self] in
             MainActor.assumeIsolated {
                 guard let self, !self.laser.visible else { return }
@@ -60,23 +56,24 @@ final class LaserOverlay {
     }
 }
 
+/// Neon dot in the brand colors: white-hot core, royal ring, periwinkle glow.
 private final class LaserDotView: NSView {
     override func draw(_ dirtyRect: NSRect) {
         guard let ctx = NSGraphicsContext.current?.cgContext else { return }
         let c = CGPoint(x: bounds.midX, y: bounds.midY)
         let glow = CGGradient(colorsSpace: CGColorSpace(name: CGColorSpace.sRGB), colors: [
-            CGColor(srgbRed: 1, green: 0.15, blue: 0.1, alpha: 0.55),
-            CGColor(srgbRed: 1, green: 0.1, blue: 0.1, alpha: 0),
+            Palette.periwinkle.cgColor(alpha: 0.75), Palette.periwinkle.cgColor(alpha: 0),
         ] as CFArray, locations: [0, 1])!
-        ctx.drawRadialGradient(glow, startCenter: c, startRadius: 0, endCenter: c, endRadius: bounds.width / 2, options: [])
-        ctx.setFillColor(CGColor(srgbRed: 1, green: 0.2, blue: 0.15, alpha: 1))
-        ctx.fillEllipse(in: CGRect(x: c.x - 7, y: c.y - 7, width: 14, height: 14))
-        ctx.setFillColor(CGColor(srgbRed: 1, green: 0.85, blue: 0.8, alpha: 0.9))
-        ctx.fillEllipse(in: CGRect(x: c.x - 3, y: c.y - 3, width: 6, height: 6))
+        ctx.drawRadialGradient(glow, startCenter: c, startRadius: 4, endCenter: c, endRadius: bounds.width / 2, options: [])
+        ctx.setFillColor(Palette.royal.cgColor())
+        ctx.fillEllipse(in: CGRect(x: c.x - 8, y: c.y - 8, width: 16, height: 16))
+        ctx.setFillColor(Palette.white.cgColor(alpha: 0.95))
+        ctx.fillEllipse(in: CGRect(x: c.x - 3.5, y: c.y - 3.5, width: 7, height: 7))
     }
 }
 
-/// Sends laser messages to the overlay (on the main thread) and everything else to the mouse.
+/// Laser messages move the real cursor and the dot with it (dot on the main thread);
+/// everything else goes straight to the mouse.
 final class InputRouter: InputSink, @unchecked Sendable {
     private let mouse: MouseController
     private let laser: LaserOverlay
@@ -88,10 +85,18 @@ final class InputRouter: InputSink, @unchecked Sendable {
 
     func handle(_ message: ControlMessage) {
         switch message {
-        case .laser, .laserMove:
-            DispatchQueue.main.async { [laser] in MainActor.assumeIsolated { laser.handle(message) } }
+        case .laser(let on):
+            let cursor = mouse.cursorLocation
+            onMain { on ? $0.show(at: cursor) : $0.hide() }
+        case .laserMove(let dx, let dy):
+            let cursor = mouse.moveCursor(dx: dx, dy: dy)
+            onMain { $0.follow(cursor) }
         default:
             mouse.handle(message)
         }
+    }
+
+    private func onMain(_ work: @escaping @MainActor (LaserOverlay) -> Void) {
+        DispatchQueue.main.async { [laser] in MainActor.assumeIsolated { work(laser) } }
     }
 }
